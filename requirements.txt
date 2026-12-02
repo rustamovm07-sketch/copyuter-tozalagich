@@ -1,0 +1,3 @@
+# Dastur ishlashi uchun kerakli kutubxonalar
+# O'rnatish:  pip install -r requirements.txt
+psutil>=5.9

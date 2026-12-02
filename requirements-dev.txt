@@ -1,0 +1,4 @@
+# Dasturchilar uchun: testlarni ishga tushirish
+# O'rnatish:  pip install -r requirements-dev.txt
+-r requirements.txt
+pytest>=7.0

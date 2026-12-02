@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+*.spec
+.pytest_cache/
+
+# Virtual muhit
+venv/
+.venv/
+
+# Muharrir va tizim fayllari
+.vscode/
+.idea/
+.claude/settings.local.json
+Thumbs.db
+.DS_Store

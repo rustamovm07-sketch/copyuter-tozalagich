@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kompyuter-tozalagich"
+dynamic = ["version"]
+description = "Kompyuter nazoratchisi, RAM va disk tozalagich (o'zbek tilida: konsol va Windows ilovasi)"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = ["psutil>=5.9"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Environment :: Console",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Natural Language :: Uzbek",
+    "Topic :: System :: Monitoring",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+kompyuter-tozalagich = "tozalagich.ilova:main"
+
+[project.gui-scripts]
+kompyuter-tozalagich-oyna = "windows_ilova:main"
+
+[tool.setuptools]
+packages = ["tozalagich"]
+py-modules = ["windows_ilova"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tozalagich.VERSIYA" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
