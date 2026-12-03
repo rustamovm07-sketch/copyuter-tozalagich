@@ -145,7 +145,8 @@ def jadval_ornat(davr, vaqt="12:00", kun="MON"):
     tr = _buyruq_qatori("--jim-tozalash")
     if len(tr) > 261:
         return False, "Dastur papkasining yo'li juda uzun — dasturni qisqaroq joyga ko'chiring."
-    parametr = ["/Create", "/F", "/TN", VAZIFA_NOMI, "/TR", tr, "/ST", vaqt]
+    # /RL HIGHEST — dastur faqat Administrator sifatida ishlaydi, vazifa ham shunday ishga tushadi
+    parametr = ["/Create", "/F", "/TN", VAZIFA_NOMI, "/TR", tr, "/ST", vaqt, "/RL", "HIGHEST"]
     parametr += ["/SC", "DAILY"] if davr == "kunlik" else ["/SC", "WEEKLY", "/D", kun]
     ok, matn = _schtasks(*parametr)
     if not ok:
@@ -159,33 +160,110 @@ def jadval_bormi():
 
 
 # --------------------------------------------- Windows bilan birga ishga tushirish
+# Dastur faqat Administrator sifatida ishlaydi. Windows bunday dasturlarni reyestrdagi «Run» ro'yxatidan
+# ishga tushirmaydi, shuning uchun Vazifalar rejalashtiruvchisidagi «eng yuqori huquqli» vazifa ishlatiladi:
+# u tizimga kirishda UAC oynasisiz, Administrator sifatida ishga tushadi.
+AVTOSTART_VAZIFA = "KompyuterTozalagich_Avtostart"
+
+
+def _xml(matn):
+    return (matn.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+
+
+def _avtostart_xml(foydalanuvchi):
+    exe, p = ishga_tushirish_buyrugi("--kichik")
+    return f"""<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Kompyuter Tozalagich - Windows bilan birga fonda ishga tushirish</Description></RegistrationInfo>
+  <Triggers>
+    <LogonTrigger><Enabled>true</Enabled><UserId>{_xml(foydalanuvchi)}</UserId><Delay>PT5S</Delay></LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>{_xml(foydalanuvchi)}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec><Command>{_xml(exe)}</Command><Arguments>{_xml(subprocess.list2cmdline(p))}</Arguments></Exec>
+  </Actions>
+</Task>
+"""
+
+
+def _eski_run_qiymatini_ochir():
+    """2.x–3.0 versiyalari yozgan reyestrdagi «Run» qiymati (endi vazifa ishlatiladi)."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KALIT, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.DeleteValue(k, VAZIFA_NOMI)
+    except OSError:
+        pass
+
+
 def windows_bilan(yoqilsin):
     """Qaytaradi: (muvaffaqiyat, xabar)."""
     if not WINDOWS:
         return False, "Faqat Windowsda qo'llab-quvvatlanadi."
-    import winreg
+    if not tozalash.admin_mi():
+        return False, "Buning uchun dastur Administrator sifatida ishlashi kerak."
+    _eski_run_qiymatini_ochir()
+    if not yoqilsin:
+        if windows_bilan_bormi():
+            ok, matn = _schtasks("/Delete", "/TN", AVTOSTART_VAZIFA, "/F")
+            if not ok:
+                return False, f"O'chirib bo'lmadi: {matn[:200]}"
+        return True, "Windows bilan birga ishga tushirish o'chirildi."
+    foydalanuvchi = (f"{os.environ.get('USERDOMAIN', '')}\\{os.environ.get('USERNAME', '')}"
+                     if os.environ.get("USERDOMAIN") else os.environ.get("USERNAME", ""))
+    import tempfile
+    fayl = Path(tempfile.gettempdir()) / f"{AVTOSTART_VAZIFA}_{os.getpid()}.xml"
     try:
-        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KALIT, 0, winreg.KEY_SET_VALUE) as k:
-            if yoqilsin:
-                winreg.SetValueEx(k, VAZIFA_NOMI, 0, winreg.REG_SZ, _buyruq_qatori("--kichik"))
-            else:
-                try:
-                    winreg.DeleteValue(k, VAZIFA_NOMI)
-                except FileNotFoundError:
-                    pass
-    except OSError as e:
-        return False, f"O'zgartirib bo'lmadi: {e}"
-    return True, ("Dastur Windows bilan birga fonda (soat yonidagi ikonkada) ishga tushadi."
-                  if yoqilsin else "Windows bilan birga ishga tushirish o'chirildi.")
+        fayl.write_text(_avtostart_xml(foydalanuvchi), encoding="utf-16")
+        ok, matn = _schtasks("/Create", "/F", "/TN", AVTOSTART_VAZIFA, "/XML", str(fayl))
+    finally:
+        try:
+            fayl.unlink()
+        except OSError:
+            pass
+    if not ok:
+        return False, f"Vazifani yaratib bo'lmadi: {matn[:200]}"
+    return True, "Dastur Windows bilan birga fonda (soat yonidagi ikonkada) Administrator sifatida ishga tushadi."
 
 
 def windows_bilan_bormi():
-    if not WINDOWS:
-        return False
+    return WINDOWS and _schtasks("/Query", "/TN", AVTOSTART_VAZIFA)[0]
+
+
+def eski_sozlamalarni_kochir():
+    """Eski versiyalardan qolgan avtostart va rejalashtirilgan tozalashni Administrator rejimiga moslaydi."""
+    if not (WINDOWS and tozalash.admin_mi()):
+        return
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KALIT) as k:
             winreg.QueryValueEx(k, VAZIFA_NOMI)
-        return True
+        eski_run = True
     except OSError:
-        return False
+        eski_run = False
+    if eski_run:
+        windows_bilan(True)
+    S = tozalash.SOZLAMA
+    if S.get("jadval", "yoq") != "yoq" and jadval_bormi():
+        ok, matn = _schtasks("/Query", "/TN", VAZIFA_NOMI, "/XML")
+        if ok and "HighestAvailable" not in matn:
+            jadval_ornat(S["jadval"], S["jadval_vaqt"], S["jadval_kun"])

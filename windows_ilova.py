@@ -8,9 +8,13 @@ Ishga tushirish:
     python  windows_ilova.py
     windows_ilova.bat            — ikki marta bosish
 
+Dastur faqat Administrator sifatida ishlaydi: oddiy foydalanuvchi huquqi bilan ochilsa,
+Windows UAC oynasi orqali o'zini Administrator sifatida qayta ishga tushiradi.
+
 Parametrlar:
-    --kichik          oyna kichraytirilgan holda ochiladi (Windows bilan birga ishga tushganda)
+    --kichik          oynasiz, faqat soat yonidagi ikonkada ishga tushadi (Windows bilan birga)
     --jim-tozalash    oynasiz xavfsiz tozalash va bildirishnoma (rejalashtirilgan vazifa uchun)
+    --avtostart-yoq / --avtostart-ochir   Windows bilan birga ishga tushirishni yoqish/o'chirish
 
 Konsol versiyasi alohida va o'zgarmagan holda qoladi:  python main.py
 Ikkala versiya ham bitta `tozalagich` paketidan foydalanadi, shuning uchun
@@ -3078,11 +3082,40 @@ def jim_tozalash_rejimi():
     return 0
 
 
+def _administrator_bilan_qayta_och(argv):
+    """Dastur faqat Administrator sifatida ishlaydi. .exe da buni manifest ta'minlaydi (Windows o'zi UAC
+    so'raydi); Python orqali ishga tushirilganda esa shu yerda UAC bilan qayta ochiladi.
+    Qaytaradi: chiqish kodi."""
+    if "--jim-tozalash" not in argv and not any(a.startswith("--avtostart") for a in argv):
+        # Dastur allaqachon ochiq bo'lsa — UAC so'ramasdan o'sha oynani oldinga chiqaramiz
+        sinov = YagonaNusxa()
+        if not sinov.egalla():
+            if "--kichik" not in argv:
+                YagonaNusxa.boshqasini_och()
+            return 0
+        sinov.qoyib_yubor()
+    dastur, parametrlar = rejalashtirish.ishga_tushirish_buyrugi(
+        *[a for a in argv if a != "--admin-qayta"], "--admin-qayta")
+    if ctypes_shell_execute(dastur, subprocess.list2cmdline(parametrlar), str(LOYIHA_PAPKA)) > 32:
+        return 0
+    ildiz = tk.Tk()
+    ildiz.withdraw()
+    messagebox.showwarning("Kompyuter Tozalagich", "Kompyuter Tozalagich faqat Administrator sifatida ishlaydi.\n\n"
+                           "Dasturni qayta oching va Windows so'raganda «Ha» ni bosing.", parent=ildiz)
+    ildiz.destroy()
+    return 1
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     _dpi_sozla()
     tozalash.sozlamalarni_yukla()
     mavzuni_qolla()
+    if WINDOWS and not admin_mi():
+        return _administrator_bilan_qayta_och(argv)
+    if "--avtostart-yoq" in argv or "--avtostart-ochir" in argv:  # o'rnatuvchi chaqiradi
+        ok, _ = rejalashtirish.windows_bilan("--avtostart-yoq" in argv)
+        return 0 if ok else 1
     if "--jim-tozalash" in argv:
         return jim_tozalash_rejimi()
     nusxa = YagonaNusxa()
@@ -3097,6 +3130,7 @@ def main(argv=None):
         vaqtincha.destroy()
     if monitor.psutil is not None:
         monitor.psutil.cpu_percent(None)  # birinchi o'lchov uchun
+    threading.Thread(target=rejalashtirish.eski_sozlamalarni_kochir, daemon=True).start()
     ilova = Ilova(nusxa)
     if "--kichik" in argv:
         ilova.fonga_yashir()

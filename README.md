@@ -27,10 +27,11 @@ haqiqiy dastur sifatida turadi. Python o'rnatish shart emas.
 | Versiya | 3.0.0 (C++ tezkor skaner ichida) |
 | Tizim | Windows 10 / 11 (64-bit) |
 | Hajmi | 20.7 MB |
-| SHA256 | `FACE0128997CB7340C216F2F132262CFE935B6D38F503D0829A83405FABAAFFF` |
+| SHA256 | `8B342CACE7A977BFBC6302654E17C94CACB9D290D8FC5BCD8F710C19B44C1782` |
 
-**O'rnatish (3 qadam, administrator huquqi shart emas):**
-1. Yuklab olingan `KompyuterTozalagich_Setup_3.0.0.exe` ni ikki marta bosing.
+**O'rnatish (3 qadam):**
+1. Yuklab olingan `KompyuterTozalagich_Setup_3.0.0.exe` ni ikki marta bosing va Windows
+   so'raganda **«Ha»** ni bosing (Administrator huquqi kerak).
 2. «Keyingi» → kerakli belgilarni qoldiring: **Ish stolida yorliq** va
    **Windows bilan birga fonda ishga tushirish** (tavsiya etiladi) → «O'rnatish».
 3. «Tugatish» — dastur darhol ochiladi.
@@ -38,10 +39,14 @@ haqiqiy dastur sifatida turadi. Python o'rnatish shart emas.
 **O'rnatilgandan keyin:**
 - **Start menyusi** va **Ish stolida** o'z ikonkasi bilan «Kompyuter Tozalagich» paydo bo'ladi
   (Start yoki vazifalar paneliga qadab qo'yish mumkin).
-- Kompyuter yoqilganda dastur **o'zi fonda ishga tushadi** — soat yonidagi 🧹 ikonkada.
-- «Sozlamalar → Ilovalar → O'rnatilgan ilovalar» ro'yxatida ko'rinadi va u yerdan **o'chiriladi**.
+- 🛡 Dastur **faqat Administrator sifatida ishlaydi**: har ochilganda Windows ruxsat so'raydi
+  («Ha» ni bosing). Shu tufayli RAM, Windows keshi va tizim fayllari to'liq tozalanadi.
+- Kompyuter yoqilganda dastur **o'zi fonda, Administrator sifatida ishga tushadi** (UAC so'ramasdan) —
+  soat yonidagi 🧹 ikonkada. Buning uchun Vazifalar rejalashtiruvchisidagi
+  `KompyuterTozalagich_Avtostart` vazifasi ishlatiladi.
+- Dastur `C:\Program Files\Kompyuter Tozalagich` ga o'rnatiladi va
+  «Sozlamalar → Ilovalar → O'rnatilgan ilovalar» ro'yxatida ko'rinadi, u yerdan **o'chiriladi**.
 - Yangi versiyani o'rnatish uchun yangi setup'ni ishga tushirish kifoya — eski versiya ustidan yangilanadi.
-- Barcha foydalanuvchilar uchun (Program Files ga) o'rnatish: `KompyuterTozalagich_Setup_3.0.0.exe /ALLUSERS`.
 
 **Fonda ishlash:**
 - Oynani ✕ bilan yopsangiz, dastur yopilmaydi — soat yonidagi 🧹 ikonkada ishlashda davom etadi.
@@ -51,8 +56,8 @@ haqiqiy dastur sifatida turadi. Python o'rnatish shart emas.
 - Butunlay yopish uchun: ikonka → **Chiqish**. ✕ ni bosganda to'liq yopilishi uchun
   «Sozlamalar → Oyna yopilganda fonda ishlashda davom etish» belgisini olib tashlang.
 
-RAMni chuqur tozalash, Windows yangilanishlari keshi va tiklash nuqtasi uchun ilovadagi
-**«🛡 Administrator rejimi»** tugmasini bosing.
+Dastur doim Administrator sifatida ishlagani uchun RAMni chuqur tozalash, Windows yangilanishlari
+keshi va tiklash nuqtasi kabi imkoniyatlar har doim ochiq.
 
 > **Windows ogohlantirsa:** fayl raqamli imzoga ega bo'lmagani uchun Windows SmartScreen
 > «Windows kompyuteringizni himoya qildi» deb chiqarishi mumkin. **«Batafsil» → «Baribir ishga
@@ -265,7 +270,8 @@ Testlar vaqtinchalik papkada ishlaydi va sizning haqiqiy fayllaringiz yoki sozla
 ## 📝 O'zgarishlar
 
 **3.0.0**
-- 📦 **O'rnatuvchi (setup)** — Microsoft Store ilovalari kabi: administrator huquqisiz o'rnatiladi, Start menyusi va Ish stoli yorliqlari, «Sozlamalar → Ilovalar» da nashriyotchi, versiya va ikonka bilan ko'rinadi, u yerdan o'chiriladi, Windows bilan birga fonda ishga tushadi. Dastur endi faqat setup orqali tarqatiladi.
+- 🛡 Windows ilovasi **faqat Administrator sifatida ishlaydi** (.exe manifesti; Python orqali ochilsa — UAC bilan o'zini qayta ishga tushiradi). Windows bilan birga ishga tushirish va rejalashtirilgan tozalash endi «eng yuqori huquqli» vazifalar orqali — UAC so'ramasdan. Eski sozlamalar avtomatik ko'chiriladi.
+- 📦 **O'rnatuvchi (setup)** — Microsoft Store ilovalari kabi: Program Files ga o'rnatiladi, Start menyusi va Ish stoli yorliqlari, «Sozlamalar → Ilovalar» da nashriyotchi, versiya va ikonka bilan ko'rinadi, u yerdan o'chiriladi, Windows bilan birga fonda ishga tushadi. Dastur endi faqat setup orqali tarqatiladi.
 - 🧹 O'z **ikonkasi** (oyna, vazifalar paneli, yorliqlar va .exe).
 - 🔔 **Fon rejimi**: ✕ bosilganda soat yonidagi ikonkaga yashirinadi; ikonka menyusidan RAM tozalash va tezlashtirish; dastur faqat bitta nusxada ishlaydi.
 - 🛠 `exe_yasash.bat` tuzatildi — C++ DLL yig'ilgandan keyin .exe yaratilmay qolayotgan edi.

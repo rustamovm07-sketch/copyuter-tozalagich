@@ -28,6 +28,7 @@ echo [3/4] .exe fayl yig'ilmoqda (bir necha daqiqa)...
     --name KompyuterTozalagich ^
     --icon assets\ikonka.ico ^
     --version-file installer\exe_malumoti.txt ^
+    --uac-admin ^
     --add-data "assets\ikonka.ico;assets" ^
     --add-data "assets\ikonka.png;assets" ^
     --hidden-import psutil ^

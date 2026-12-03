@@ -19,10 +19,9 @@ DefaultGroupName={#Nomi}
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 DisableReadyPage=yes
-; Store ilovalari kabi administrator huquqisiz, joriy foydalanuvchiga o'rnatiladi
-; (%LOCALAPPDATA%\Programs). Hamma foydalanuvchilar uchun:  Setup.exe /ALLUSERS
-PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=commandline
+; Dastur faqat Administrator sifatida ishlaydi, shuning uchun Program Files ga
+; (barcha foydalanuvchilar uchun) Administrator huquqi bilan o'rnatiladi
+PrivilegesRequired=admin
 OutputDir=..\dist
 OutputBaseFilename=KompyuterTozalagich_Setup_{#Versiya}
 SetupIconFile=..\assets\ikonka.ico
@@ -62,17 +61,17 @@ Name: "{group}\{#Nomi}"; Filename: "{app}\{#Exe}"; Comment: "Kompyuterni tezlash
 Name: "{group}\{#Nomi}ni o'chirish"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#Nomi}"; Filename: "{app}\{#Exe}"; Comment: "Kompyuterni tezlashtirish va tozalash"; AppUserModelID: "KompyuterTozalagich.Ilova"; Tasks: ishstoli
 
-[Registry]
-; Dastur o'zi ham shu qiymatni (Sozlamalar → «Windows bilan birga ishga tushirish») boshqaradi
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; \
-    ValueName: "KompyuterTozalagich"; ValueData: """{app}\{#Exe}"" --kichik"; Tasks: avtostart; Flags: uninsdeletevalue
-
 [Run]
+; Administrator dasturini Windows reyestrdagi "Run" dan ishga tushirmaydi - shuning uchun dastur o'zi
+; Vazifalar rejalashtiruvchisida "eng yuqori huquqli" vazifa yaratadi (tizimga kirishda UAC so'ramaydi)
+Filename: "{app}\{#Exe}"; Parameters: "--avtostart-yoq"; Tasks: avtostart; Flags: runhidden waituntilterminated; StatusMsg: "Avtomatik ishga tushirish sozlanmoqda..."
+Filename: "{app}\{#Exe}"; Parameters: "--avtostart-ochir"; Tasks: not avtostart; Flags: runhidden waituntilterminated
 Filename: "{app}\{#Exe}"; Description: "{#Nomi}ni hozir ishga tushirish"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#Exe} /F"; Flags: runhidden; RunOnceId: "Yopish"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN KompyuterTozalagich /F"; Flags: runhidden; RunOnceId: "Vazifa"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN KompyuterTozalagich_Avtostart /F"; Flags: runhidden; RunOnceId: "AvtostartVazifa"
 Filename: "{sys}\reg.exe"; Parameters: "delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v KompyuterTozalagich /f"; Flags: runhidden; RunOnceId: "Avtostart"
 
 [UninstallDelete]
