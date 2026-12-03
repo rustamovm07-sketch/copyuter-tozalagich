@@ -17,27 +17,41 @@ tarix va sozlamalar umumiy.
 
 ## ⬇️ Tayyor dastur (Windows .exe)
 
-Python o'rnatish shart emas — tayyor faylni ishga tushiring:
+Python o'rnatish shart emas.
 
-### 👉 [**tayyor_dastur/KompyuterTozalagich.exe**](tayyor_dastur/KompyuterTozalagich.exe)
+### 👉 [**tayyor_dastur/KompyuterTozalagich_Setup_3.0.0.exe**](tayyor_dastur/KompyuterTozalagich_Setup_3.0.0.exe) — o'rnatuvchi (tavsiya etiladi)
 
-| | |
-|---|---|
-| Versiya | 3.0.0 (C++ tezkor skaner ichida) |
-| Tizim | Windows 10 / 11 (64-bit) |
-| Hajmi | ~12.5 MB, bitta fayl, o'rnatish talab qilinmaydi |
-| SHA256 | `A8043B03607A6C3C8A2EFF9D9EE403EB5592A8A859D670DF00229BB4E75172C9` |
+Oddiy dasturlar kabi o'rnatiladi: Ish stoli va Start menyusida o'z ikonkasi bilan yorliq paydo
+bo'ladi, **Windows bilan birga fonda ishga tushadi** (soat yonidagi ikonkada) va
+«Sozlamalar → Ilovalar» orqali o'chiriladi.
 
-**Qanday ishlatiladi:**
-1. `KompyuterTozalagich.exe` faylini istalgan joyga (masalan, Ish stoliga) ko'chiring.
-2. Ikki marta bosing — ilova ochiladi.
-3. RAMni chuqur tozalash, Windows yangilanishlari keshi va tiklash nuqtasi uchun ilovadagi
-   **«🛡 Administrator rejimi»** tugmasini bosing.
+| Fayl | Hajmi | SHA256 |
+|---|---|---|
+| `KompyuterTozalagich_Setup_3.0.0.exe` — o'rnatuvchi | 20.7 MB | `18AF2B2F3BD54F464B3BB4D5485D99268CC616615EF7377D2D342122D84C22A9` |
+| [`KompyuterTozalagich.exe`](tayyor_dastur/KompyuterTozalagich.exe) — o'rnatishsiz (portativ) | 18.9 MB | `C719AD4A195341BFEA6E30B5D46157C057BA8CA973B97053A832F74298C28AF2` |
+
+Versiya 3.0.0 (C++ tezkor skaner ichida) · Windows 10 / 11 (64-bit)
+
+**O'rnatish:**
+1. `KompyuterTozalagich_Setup_3.0.0.exe` ni ishga tushiring.
+2. «Faqat men uchun» yoki «Barcha foydalanuvchilar uchun» ni tanlang, so'ng «Keyingi».
+3. **«Windows bilan birga fonda ishga tushirish»** belgisi qolsin (tavsiya etiladi) va «O'rnatish» ni bosing.
+
+**Fonda ishlash:**
+- Oynani ✕ bilan yopsangiz, dastur yopilmaydi — soat yonidagi 🧹 ikonkada ishlashda davom etadi.
+- Ikonkani ikki marta bosing — oyna qaytadi. O'ng tugma menyusi: **RAMni tozalash**,
+  **Bir bosishda tezlashtirish**, **Chiqish**. Ikonka ustida RAM bandligi ko'rinadi.
+- Dastur doim bitta nusxada ishlaydi: yorliqni qayta bossangiz, ochiq oyna oldinga chiqadi.
+- Butunlay yopish uchun: ikonka → **Chiqish**. ✕ ni bosganda to'liq yopilishi uchun
+  «Sozlamalar → Oyna yopilganda fonda ishlashda davom etish» belgisini olib tashlang.
+
+RAMni chuqur tozalash, Windows yangilanishlari keshi va tiklash nuqtasi uchun ilovadagi
+**«🛡 Administrator rejimi»** tugmasini bosing.
 
 > **Windows ogohlantirsa:** fayl raqamli imzoga ega bo'lmagani uchun Windows SmartScreen
 > «Windows kompyuteringizni himoya qildi» deb chiqarishi mumkin. **«Batafsil» → «Baribir ishga
 > tushirish»** ni bosing. Fayl haqiqiyligini tekshirish uchun PowerShell'da:
-> `Get-FileHash KompyuterTozalagich.exe` — natija yuqoridagi SHA256 bilan bir xil bo'lishi kerak.
+> `Get-FileHash <fayl nomi>` — natija yuqoridagi SHA256 bilan bir xil bo'lishi kerak.
 
 ---
 
@@ -139,14 +153,20 @@ Eng oson yo'li — **`windows_ilova.bat`** faylini ikki marta bosing (u `psutil`
 
 ```bash
 pythonw windows_ilova.py                  # konsol oynasisiz
-python  windows_ilova.py --kichik         # kichraytirilgan holda ochish
+python  windows_ilova.py --kichik         # oynasiz, faqat soat yonidagi ikonkada ishga tushirish
 python  windows_ilova.py --jim-tozalash   # oynasiz xavfsiz tozalash + bildirishnoma
 ```
 
-### Alohida .exe fayl yasash
+### .exe va o'rnatuvchi (setup) yasash
 
-**`exe_yasash.bat`** ni ishga tushiring — u (MinGW bo'lsa) C++ DLL ni qayta yig'adi va PyInstaller
-orqali bitta faylli `dist\KompyuterTozalagich.exe` yasaydi. Tarqatish uchun uni `tayyor_dastur\` ga ko'chiring.
+**`exe_yasash.bat`** ni ishga tushiring. U:
+1. kutubxonalarni o'rnatadi (`psutil`, `pystray`, `pillow`, `pyinstaller`);
+2. MinGW bo'lsa, C++ DLL ni qayta yig'adi;
+3. PyInstaller orqali ikonkali, bitta faylli `dist\KompyuterTozalagich.exe` yasaydi;
+4. [Inno Setup 6](https://jrsoftware.org/isinfo.php) bo'lsa (`winget install JRSoftware.InnoSetup`),
+   `installer\setup.iss` dan `dist\KompyuterTozalagich_Setup_3.0.0.exe` o'rnatuvchisini yasaydi.
+
+Ikonka `assets\ikonka_yasash.py` bilan chiziladi. Tarqatish uchun tayyor fayllarni `tayyor_dastur\` ga ko'chiring.
 
 ## ⌨️ Konsol versiyasi
 
@@ -195,8 +215,11 @@ Boshqa joy kerak bo'lsa, `KOMPYUTER_TOZALAGICH_PAPKA` muhit o'zgaruvchisini o'rn
 ```
 kompyuter_tozalagich/
 ├── tayyor_dastur/
-│   └── KompyuterTozalagich.exe   # ⬇️ tayyor Windows dasturi
-├── windows_ilova.py        # 🪟 grafik Windows ilovasi (tkinter): 20 bo'lim, mavzular, bildirishnomalar
+│   ├── KompyuterTozalagich_Setup_3.0.0.exe   # ⬇️ o'rnatuvchi
+│   └── KompyuterTozalagich.exe               # ⬇️ portativ versiya
+├── windows_ilova.py        # 🪟 grafik Windows ilovasi (tkinter): 20 bo'lim, mavzular, fon rejimi (tray)
+├── assets/                 # ilova ikonkasi (ikonka.ico / .png) va uni chizuvchi skript
+├── installer/              # Inno Setup o'rnatuvchisi (setup.iss) va o'zbekcha tarjimasi (Uzbek.isl)
 ├── main.py                 # ⌨️ konsol versiyasi
 ├── cpp/
 │   ├── tez.cpp             # ⚡ C++ ko'p oqimli skaner
@@ -236,6 +259,10 @@ Testlar vaqtinchalik papkada ishlaydi va sizning haqiqiy fayllaringiz yoki sozla
 ## 📝 O'zgarishlar
 
 **3.0.0**
+- 📦 **O'rnatuvchi (setup)**: Ish stoli va Start menyusi yorliqlari, o'chirish dasturi, Windows bilan birga ishga tushirish.
+- 🧹 O'z **ikonkasi** (oyna, vazifalar paneli, yorliqlar va .exe).
+- 🔔 **Fon rejimi**: ✕ bosilganda soat yonidagi ikonkaga yashirinadi; ikonka menyusidan RAM tozalash va tezlashtirish; dastur faqat bitta nusxada ishlaydi.
+- 🛠 `exe_yasash.bat` tuzatildi — C++ DLL yig'ilgandan keyin .exe yaratilmay qolayotgan edi.
 - ⚡ **C++ ko'p oqimli skaner** — fayl qidirish 3–5 barobar tezlashdi (DLL bo'lmasa Python skaneri ishlaydi).
 - 🎨 Yangi dizayn: **qorong'i mavzu**, 6 ta asosiy rang, shrift o'lchami, guruhlangan yon menyu, ekran burchagidagi **bildirishnomalar**, bosh sahifada **salomatlik balli**.
 - 10 ta yangi funksiya: bir bosishda tezlashtirish, disk salomatligi, o'rnatilgan dasturlar, fayl maydalagich, maxfiylik izlari, internet va tarmoq, fayl turlari tahlili, quvvat rejimi, tiklash nuqtasi, kengaytirilgan Windows tozalash (yangilanishlar keshi, DirectX keshi, tizim jurnallari).

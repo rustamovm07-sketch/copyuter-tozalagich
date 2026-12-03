@@ -49,6 +49,14 @@ from tozalagich.tozalash import SOZLAMA
 ui.rangsiz_qil()
 WINDOWS = os.name == "nt"
 LOYIHA_PAPKA = Path(__file__).resolve().parent
+MUTEX_NOMI = "KompyuterTozalagich_Mutex"  # o'rnatuvchi (setup) ham shu nom bilan ochiq dasturni aniqlaydi
+NUSXA_PORTI = 47613                       # ikkinchi nusxa birinchisiga «oynani och» deb xabar beradi
+
+
+def manba(nisbiy):
+    """Dastur bilan birga keladigan fayl (ikonka) yo'li — .exe ichida ham, oddiy ishga tushirishda ham."""
+    asos = Path(getattr(sys, "_MEIPASS", LOYIHA_PAPKA))
+    return asos / nisbiy
 SHRIFT = "Segoe UI" if WINDOWS else "TkDefaultFont"
 MONO = "Consolas" if WINDOWS else "TkFixedFont"
 
@@ -2076,8 +2084,12 @@ class SozlamalarSahifa(Sahifa):
         # 2) Avtomatlashtirish
         k = karta("⚙  Ishga tushirish va avtomatlashtirish")
         self.win = tk.BooleanVar(value=rejalashtirish.windows_bilan_bormi())
-        ttk.Checkbutton(k, text="Windows bilan birga ishga tushirish (kichraytirilgan holda)", variable=self.win,
-                        style="Karta.TCheckbutton", command=self._windows_bilan).pack(anchor="w")
+        ttk.Checkbutton(k, text="Windows bilan birga ishga tushirish (fonda, soat yonidagi ikonkada)",
+                        variable=self.win, style="Karta.TCheckbutton", command=self._windows_bilan).pack(anchor="w")
+        self.fonda = tk.BooleanVar(value=SOZLAMA["fonda_qolish"])
+        ttk.Checkbutton(k, text="Oyna yopilganda fonda ishlashda davom etish (ogohlantirishlar, avtomatik RAM)",
+                        variable=self.fonda, style="Karta.TCheckbutton",
+                        command=lambda: self._bir("fonda_qolish", self.fonda.get())).pack(anchor="w", pady=(6, 0))
         q = ttk.Frame(k, style="KartaIchi.TFrame")
         q.pack(anchor="w", pady=(12, 0))
         ttk.Label(q, text="Avtomatik tozalash:", style="Karta.TLabel").pack(side="left")
@@ -2375,14 +2387,138 @@ BOLIMLAR = [
 SAHIFALAR = [s for _, royxat in BOLIMLAR for s in royxat]
 
 
+# ============================================================ Fon rejimi (tray)
+class Tray:
+    """Soat yonidagi (bildirishnomalar maydonidagi) ikonka. Buyruqlar ilova navbatiga yuboriladi."""
+
+    def __init__(self, navbat):
+        import pystray
+        from PIL import Image
+        self.navbat = navbat
+        menyu = pystray.Menu(
+            pystray.MenuItem("Kompyuter Tozalagichni ochish", lambda: navbat.put("och"), default=True),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("⚡ RAMni tozalash", lambda: navbat.put("ram")),
+            pystray.MenuItem("🚀 Bir bosishda tezlashtirish", lambda: navbat.put("tezlash")),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Chiqish", lambda: navbat.put("chiqish")),
+        )
+        self.ikonka = pystray.Icon("KompyuterTozalagich", Image.open(manba("assets/ikonka.png")),
+                                   "Kompyuter Tozalagich", menyu)
+        self.ikonka.run_detached()
+
+    def sarlavha(self, matn):
+        try:
+            self.ikonka.title = matn[:120]
+        except Exception:  # noqa: BLE001
+            pass
+
+    def toxtat(self):
+        try:
+            self.ikonka.stop()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def tray_yarat(navbat):
+    try:
+        return Tray(navbat)
+    except Exception:  # noqa: BLE001 — pystray yo'q yoki tizim qo'llamasa, oddiy rejimda ishlaymiz
+        tozalash.xatoni_yoz()
+        return None
+
+
+class YagonaNusxa:
+    """Bir vaqtda faqat bitta dastur nusxasi ishlaydi; ikkinchisi birinchisining oynasini ochib yopiladi."""
+
+    def __init__(self):
+        self.mutex = None
+        self.server = None
+
+    def egalla(self, kutish=0.0):
+        """True — biz yagona nusxamiz. kutish — oldingi nusxa yopilishini shuncha soniya kutish."""
+        if not WINDOWS:
+            return True
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        oxiri = time.time() + kutish
+        while True:
+            h = k32.CreateMutexW(None, False, MUTEX_NOMI)
+            if h and ctypes.get_last_error() != 183:  # 183 = ERROR_ALREADY_EXISTS
+                self.mutex = h
+                return True
+            if h:
+                k32.CloseHandle(h)
+            if time.time() >= oxiri:
+                return False
+            time.sleep(0.3)
+
+    def tingla(self, navbat):
+        """Ikkinchi nusxadan keladigan «och» xabarini kutadi."""
+        import socket
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.bind(("127.0.0.1", NUSXA_PORTI))
+            s.listen(2)
+        except OSError:
+            return
+        self.server = s
+
+        def ishchi():
+            while True:
+                try:
+                    ulanish, _ = s.accept()
+                except OSError:
+                    return
+                with ulanish:
+                    try:
+                        if ulanish.recv(16).startswith(b"och"):
+                            navbat.put("och")
+                    except OSError:
+                        pass
+
+        threading.Thread(target=ishchi, daemon=True).start()
+
+    @staticmethod
+    def boshqasini_och():
+        import socket
+        try:
+            with socket.create_connection(("127.0.0.1", NUSXA_PORTI), timeout=2) as s:
+                s.sendall(b"och")
+        except OSError:
+            pass
+
+    def qoyib_yubor(self):
+        """Mutex va portni bo'shatadi (masalan, Administrator sifatida qayta ochishdan oldin)."""
+        if self.server is not None:
+            try:
+                self.server.close()
+            except OSError:
+                pass
+            self.server = None
+        if self.mutex and WINDOWS:
+            import ctypes
+            ctypes.windll.kernel32.CloseHandle(self.mutex)
+            self.mutex = None
+
+
 # ===================================================================== Ilova
 class Ilova(tk.Tk):
-    def __init__(self):
+    def __init__(self, nusxa=None):
         super().__init__()
         self.title(f"Kompyuter Tozalagich {VERSIYA}" + ("  [Administrator]" if admin_mi() else ""))
         self.geometry("1240x800")
         self.minsize(1060, 660)
         self.report_callback_exception = self._kutilmagan_xato
+        self._ikonka_qoy()
+        self.nusxa = nusxa
+        self.tray_navbat = queue.Queue()
+        self.tray = tray_yarat(self.tray_navbat)
+        self._fonda_aytildi = False
+        self._tray_vaqti = 0.0
+        self.protocol("WM_DELETE_WINDOW", self.yopish)
+        if nusxa is not None:
+            nusxa.tingla(self.tray_navbat)
 
         self.navbat = queue.Queue()
         self.kutayotganlar = []
@@ -2409,6 +2545,64 @@ class Ilova(tk.Tk):
         self.after(1500, self._tik)
         if SOZLAMA["karantin_avto"]:
             self.after(2500, self._karantin_avto)
+
+    # ------------------------------------------------------- Fon rejimi (tray)
+    def _ikonka_qoy(self):
+        try:
+            if WINDOWS:
+                self.iconbitmap(default=str(manba("assets/ikonka.ico")))
+            else:
+                self.iconphoto(True, tk.PhotoImage(file=str(manba("assets/ikonka.png"))))
+        except tk.TclError:
+            pass
+
+    def yopish(self):
+        """Oynaning ✕ tugmasi: sozlamaga ko'ra fonga yashirinadi yoki dasturdan chiqadi."""
+        if self.tray is not None and SOZLAMA["fonda_qolish"]:
+            self.withdraw()
+            if not self._fonda_aytildi:
+                self._fonda_aytildi = True
+                self.bildir("Dastur fonda ishlamoqda",
+                            "Kompyuter Tozalagich soat yonidagi ikonkada ishlashda davom etadi: ogohlantirishlar "
+                            "va avtomatik RAM tozalash ishlaydi. To'liq chiqish — ikonkada o'ng tugma → «Chiqish».",
+                            "info", bosilsa=lambda: self._oldinga(self.joriy or "bosh"), vaqt=9000)
+        else:
+            self.chiqish()
+
+    def chiqish(self):
+        if self.tray is not None:
+            self.tray.toxtat()
+        if self.nusxa is not None:
+            self.nusxa.qoyib_yubor()
+        self.destroy()
+
+    def fonga_yashir(self):
+        """Ishga tushganda (--kichik) oynani ko'rsatmasdan fonda qolish."""
+        if self.tray is not None:
+            self.withdraw()
+        else:
+            self.iconify()
+
+    def _tray_buyruqlari(self):
+        while True:
+            try:
+                buyruq = self.tray_navbat.get_nowait()
+            except queue.Empty:
+                return
+            if buyruq == "och":
+                self._oldinga(self.joriy or "bosh")
+            elif buyruq == "chiqish":
+                self.chiqish()
+                return
+            elif buyruq == "ram":
+                self.ram_tozala(lambda n: self.bildir("RAM tozalandi", ram_natija_matni(n).split("\n")[0],
+                                                      "ok" if n["bushadi"] else "info"))
+            elif buyruq == "tezlash":
+                self.fonda(lambda: rejalashtirish.tezlashtir(bosqich=self.fon_xabar),
+                           lambda n: self.bildir("Kompyuter tezlashtirildi",
+                                                 f"Diskda {ui.hajm(n['disk'])}, operativ xotirada "
+                                                 f"{ui.hajm(n['ram'])} bo'shadi.", "ok"),
+                           "Tezlashtirilmoqda...")
 
     # ------------------------------------------------------------- Ko'rinish
     def _uslublar(self):
@@ -2631,6 +2825,12 @@ class Ilova(tk.Tk):
         self.holat("To'xtatilmoqda...")
 
     def _navbatni_tekshir(self):
+        self._tray_buyruqlari()
+        try:
+            if not self.winfo_exists():
+                return
+        except tk.TclError:
+            return  # «Chiqish» bosilib, oyna yopildi
         try:
             if self._fon_xabari is not None and self.band_mi:
                 self.holat(self._fon_xabari)
@@ -2672,12 +2872,20 @@ class Ilova(tk.Tk):
     # ------------------------------------------------------------ Davriy ish
     def _tik(self):
         try:
-            if self.joriy:
+            if self.joriy and self.state() != "withdrawn":
                 self.sahifalar[self.joriy].tik()
             self._avto_tekshir()
             self._ogoh_tekshir()
+            self._tray_sarlavhasi()
         finally:
             self.after(1500, self._tik)
+
+    def _tray_sarlavhasi(self):
+        if self.tray is None or time.time() - self._tray_vaqti < 5:
+            return
+        self._tray_vaqti = time.time()
+        h = xotira.xotira_holati()
+        self.tray.sarlavha(f"Kompyuter Tozalagich {VERSIYA}" + (f"\nRAM: {h['foiz']:.0f}% band" if h else ""))
 
     def _ogoh_tekshir(self):
         if not SOZLAMA["ogohlantirish"]:
@@ -2701,9 +2909,11 @@ class Ilova(tk.Tk):
                             bosilsa=lambda: self._oldinga("keraksiz"), vaqt=9000)
 
     def _oldinga(self, sahifa):
-        if self.state() == "iconic":
+        if self.state() in ("iconic", "withdrawn"):
             self.deiconify()
         self.lift()
+        self.attributes("-topmost", True)  # Windows boshqa oyna ortida qoldirmasligi uchun
+        self.after(300, lambda: self.attributes("-topmost", False))
         self.focus_force()
         self.korsat(sahifa)
 
@@ -2776,11 +2986,15 @@ class Ilova(tk.Tk):
     def admin_qilib_och(self):
         if not WINDOWS:
             return
-        dastur, parametrlar = rejalashtirish.ishga_tushirish_buyrugi()
+        dastur, parametrlar = rejalashtirish.ishga_tushirish_buyrugi("--admin-qayta")
+        if self.nusxa is not None:
+            self.nusxa.qoyib_yubor()  # yangi (Administrator) nusxa ishga tusha olishi uchun
         natija = ctypes_shell_execute(dastur, subprocess.list2cmdline(parametrlar), str(LOYIHA_PAPKA))
         if natija > 32:
-            self.destroy()
+            self.chiqish()
         else:
+            if self.nusxa is not None and self.nusxa.egalla():
+                self.nusxa.tingla(self.tray_navbat)
             self.bildir("Administrator", "Administrator huquqi berilmadi.", "ogoh")
 
 
@@ -2793,9 +3007,13 @@ def ctypes_shell_execute(dastur, parametr, papka):
 def _dpi_sozla():
     if not WINDOWS:
         return
+    import ctypes
     try:
-        import ctypes
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:  # noqa: BLE001
+        pass
+    try:  # vazifalar panelida Python emas, dasturning o'z ikonkasi chiqishi uchun
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("KompyuterTozalagich.Ilova")
     except Exception:  # noqa: BLE001
         pass
 
@@ -2867,6 +3085,11 @@ def main(argv=None):
     mavzuni_qolla()
     if "--jim-tozalash" in argv:
         return jim_tozalash_rejimi()
+    nusxa = YagonaNusxa()
+    if not nusxa.egalla(kutish=8.0 if "--admin-qayta" in argv else 0.0):
+        if "--kichik" not in argv:  # Windows bilan ishga tushganda allaqachon ochiq bo'lsa — jim
+            YagonaNusxa.boshqasini_och()
+        return 0
     if monitor.psutil is None:
         vaqtincha = tk.Tk()
         vaqtincha.withdraw()
@@ -2874,10 +3097,15 @@ def main(argv=None):
         vaqtincha.destroy()
     if monitor.psutil is not None:
         monitor.psutil.cpu_percent(None)  # birinchi o'lchov uchun
-    ilova = Ilova()
+    ilova = Ilova(nusxa)
     if "--kichik" in argv:
-        ilova.iconify()
-    ilova.mainloop()
+        ilova.fonga_yashir()
+    try:
+        ilova.mainloop()
+    finally:
+        if ilova.tray is not None:
+            ilova.tray.toxtat()
+        nusxa.qoyib_yubor()
     return 0
 
 

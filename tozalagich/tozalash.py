@@ -56,6 +56,7 @@ STANDART_SOZLAMALAR = {
     "jadval": "yoq",            # yoq | kunlik | haftalik — rejalashtirilgan tozalash
     "jadval_vaqt": "12:00",
     "jadval_kun": "MON",
+    "fonda_qolish": True,       # oyna yopilganda dastur soat yonida (tray) ishlashda davom etadi
 }
 SOZLAMA = {k: (list(v) if isinstance(v, list) else v) for k, v in STANDART_SOZLAMALAR.items()}
 

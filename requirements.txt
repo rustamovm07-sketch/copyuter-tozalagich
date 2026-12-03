@@ -1,3 +1,6 @@
 # Dastur ishlashi uchun kerakli kutubxonalar
 # O'rnatish:  pip install -r requirements.txt
 psutil>=5.9
+# Windows ilovasi: soat yonidagi (tray) ikonka va fon rejimi. Bo'lmasa, ilova oddiy rejimda ishlaydi.
+pystray>=0.19
+pillow>=9.0

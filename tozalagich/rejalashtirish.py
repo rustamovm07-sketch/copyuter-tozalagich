@@ -175,7 +175,7 @@ def windows_bilan(yoqilsin):
                     pass
     except OSError as e:
         return False, f"O'zgartirib bo'lmadi: {e}"
-    return True, ("Dastur Windows bilan birga (kichraytirilgan holda) ishga tushadi."
+    return True, ("Dastur Windows bilan birga fonda (soat yonidagi ikonkada) ishga tushadi."
                   if yoqilsin else "Windows bilan birga ishga tushirish o'chirildi.")
 
 
