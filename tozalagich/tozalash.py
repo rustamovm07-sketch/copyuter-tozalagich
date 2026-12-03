@@ -43,6 +43,7 @@ STANDART_SOZLAMALAR = {
     "avto_ram": False,          # Windows ilovasi: RAMni avtomatik tozalash
     "avto_ram_foiz": 85,        # RAM shu foizdan ko'p band bo'lsa tozalanadi
     "avto_ram_daqiqa": 10,      # necha daqiqada bir tekshiriladi
+    "istisnolar": [],           # hech qachon tegilmaydigan papka/fayllar
 }
 SOZLAMA = {k: (list(v) if isinstance(v, list) else v) for k, v in STANDART_SOZLAMALAR.items()}
 
@@ -164,11 +165,30 @@ def _ichida(yol, ildiz):
     return yol == ildiz or yol.startswith(ildiz + os.sep)
 
 
+_istisno_kesh = [None, []]
+
+
+def istisnolar():
+    """Foydalanuvchi sozlamalarda ko'rsatgan, hech qachon tegilmaydigan yo'llar (normallashtirilgan)."""
+    manba = tuple(SOZLAMA.get("istisnolar") or ())
+    if _istisno_kesh[0] != manba:
+        _istisno_kesh[:] = [manba, [_norm(p) for p in manba]]
+    return _istisno_kesh[1]
+
+
+def himoya_royxati():
+    """Tizim himoyasi + foydalanuvchi istisnolari (C++ skaner uchun ham)."""
+    return HIMOYA_ILDIZLARI + istisnolar()
+
+
 def himoyalangan_mi(yol):
     """True bo'lsa — bu yo'lga tegish MUMKIN EMAS."""
     n = _norm(yol)
     if os.path.basename(n) in HIMOYA_FAYL_NOMLARI:
         return True
+    for r in istisnolar():  # foydalanuvchi istisnolari ruxsatlardan ham ustun
+        if _ichida(n, r):
+            return True
     for r in RUXSAT_ILDIZLARI:
         if _ichida(n, r):
             return False

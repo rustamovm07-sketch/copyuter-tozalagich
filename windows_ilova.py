@@ -38,7 +38,7 @@ if sys.stderr is None:
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from tozalagich import VERSIYA, avtozagruzka, dublikat, monitor, skaner, tozalash, ui, xotira
+from tozalagich import VERSIYA, avtozagruzka, dublikat, monitor, skaner, tez, tozalash, ui, xotira
 from tozalagich.tozalash import SOZLAMA
 
 ui.rangsiz_qil()
@@ -822,12 +822,11 @@ class KattaSahifa(Sahifa):
             return
         ildizlar = self.papkalar.ildizlar
         if self.rejim.get() == "Katta fayllar":
-            shart = lambda st: st.st_size >= qiymat * 1024 * 1024  # noqa: E731
+            ish = lambda: skaner.eng_kattalar(ildizlar, 300, min_hajm=qiymat * 1024 * 1024)  # noqa: E731
         else:
             chegara = time.time() - qiymat * 86400
-            shart = lambda st: st.st_mtime < chegara and st.st_size > 0  # noqa: E731
-        self.ilova.fonda(lambda: skaner._eng_kattalar(ildizlar, shart, 300), self._keldi,
-                         f"Qidirilmoqda: {papkalar_matni(ildizlar)}...")
+            ish = lambda: skaner.eng_kattalar(ildizlar, 300, eski_chegara=chegara)  # noqa: E731
+        self.ilova.fonda(ish, self._keldi, f"Qidirilmoqda: {papkalar_matni(ildizlar)}...")
 
     def _keldi(self, fayllar):
         self.jadval.tozala()
@@ -1366,7 +1365,9 @@ class Ilova(tk.Tk):
         yon.pack_propagate(False)
         tk.Label(yon, text="🧹 Tozalagich", bg=RANG["yon"], fg="white",
                  font=(SHRIFT, 16, "bold")).pack(anchor="w", padx=18, pady=(20, 0))
-        tk.Label(yon, text=f"v{VERSIYA}  •  o'zbekcha", bg=RANG["yon"], fg=RANG["kul"],
+        skaner_turi = "⚡ C++ tezkor" if tez.MAVJUD else "o'zbekcha"
+        tk.Label(yon, text=f"v{VERSIYA}  •  {skaner_turi}",
+                 bg=RANG["yon"], fg=RANG["kul"],
                  font=(SHRIFT, 9)).pack(anchor="w", padx=20, pady=(0, 16))
         for kalit, nom, _ in SAHIFALAR:
             t = tk.Label(yon, text=nom, anchor="w", bg=RANG["yon"], fg=RANG["yon_matn"],

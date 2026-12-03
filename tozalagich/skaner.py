@@ -14,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import tozalash, ui
+from . import tez, tozalash, ui
 from .tozalash import SOZLAMA, Fayl, admin_mi
 
 
@@ -39,6 +39,7 @@ def fayllarni_aylan(ildizlar, chetlash=None, yashirin_otkaz=True, tekshir_himoya
     """
     Papkalarni rekursiv aylanib, har bir oddiy fayl uchun (yo'l, stat) beradi.
     Symlink'lar kuzatilmaydi, tizim papkalari va dasturiy papkalar o'tkazib yuboriladi.
+    Windowsda C++ skaner (tez.py) mavjud bo'lsa, ishni o'sha bajaradi.
     """
     chetlash = CHETLASH_PAPKALAR if chetlash is None else chetlash
     korilgan, stek = set(), []
@@ -47,6 +48,10 @@ def fayllarni_aylan(ildizlar, chetlash=None, yashirin_otkaz=True, tekshir_himoya
         if kalit not in korilgan:
             korilgan.add(kalit)
             stek.append(ildiz)
+    if tez.MAVJUD:
+        yield from tez.aylan([os.path.abspath(p) for p in stek], chetlash, tozalash.himoya_royxati(),
+                             tozalash.RUXSAT_ILDIZLARI, yashirin_otkaz, tekshir_himoya)
+        return
     while stek:
         papka = stek.pop()
         try:
@@ -441,8 +446,27 @@ def keraksiz_menyusi():
 
 
 # ----------------------------------------------------- Katta va eski fayllar
+def eng_kattalar(ildizlar, soni, min_hajm=0, eski_chegara=None):
+    """
+    Eng katta `soni` ta fayl. min_hajm — minimal hajm (bayt);
+    eski_chegara — berilsa, faqat shu vaqtdan (unix) oldin o'zgargan va bo'sh bo'lmagan fayllar.
+    """
+    if tez.MAVJUD:
+        ui.holat("Skanerlanmoqda (C++ tezkor rejim)...", True)
+        natija = tez.eng_kattalar([os.path.abspath(p) for p in ildizlar], CHETLASH_PAPKALAR,
+                                  tozalash.himoya_royxati(), tozalash.RUXSAT_ILDIZLARI, soni,
+                                  min_hajm=min_hajm, eski_chegara=eski_chegara,
+                                  bosh_emas=eski_chegara is not None)
+        ui.holat_tozala()
+        return [Fayl(y, h, v) for y, h, v in natija]
+    if eski_chegara is None:
+        return _eng_kattalar(ildizlar, lambda st: st.st_size >= min_hajm, soni)
+    return _eng_kattalar(ildizlar, lambda st: st.st_size >= min_hajm and st.st_size > 0
+                         and st.st_mtime < eski_chegara, soni)
+
+
 def _eng_kattalar(ildizlar, shart, soni):
-    """Shartga mos fayllardan eng katta `soni` tasini qaytaradi."""
+    """Shartga mos fayllardan eng katta `soni` tasini qaytaradi (Python varianti)."""
     uyum, n = [], 0
     for yol, st in fayllarni_aylan(ildizlar):
         n += 1
@@ -482,7 +506,7 @@ def katta_fayllar_menyusi(ildizlar=None):
             return 0
     mb = ui.butun_son_kirit("Minimal fayl hajmi (MB)", SOZLAMA["katta_mb"], 1)
     ui.bolim(f"{ui.son(mb)} MB dan katta fayllar qidirilmoqda")
-    fayllar = _eng_kattalar(ildizlar, lambda st: st.st_size >= mb * 1024 * 1024, 50)
+    fayllar = eng_kattalar(ildizlar, 50, min_hajm=mb * 1024 * 1024)
     if not fayllar:
         ui.muvaffaqiyat(f"{ui.son(mb)} MB dan katta fayl topilmadi.")
         return 0
@@ -499,7 +523,7 @@ def eski_fayllar_menyusi(ildizlar=None):
     kun = ui.butun_son_kirit("Necha kundan beri o'zgartirilmagan fayllarni izlaymiz", SOZLAMA["eski_kun"], 1)
     chegara = time.time() - kun * 86400
     ui.bolim(f"{ui.son(kun)} kundan beri o'zgarmagan fayllar qidirilmoqda")
-    fayllar = _eng_kattalar(ildizlar, lambda st: st.st_mtime < chegara and st.st_size > 0, 100)
+    fayllar = eng_kattalar(ildizlar, 100, eski_chegara=chegara)
     if not fayllar:
         ui.muvaffaqiyat("Bunday eski fayl topilmadi.")
         return 0
@@ -539,6 +563,14 @@ def papka_hajmlari(ildiz, toxtat=None):
         except OSError:
             continue
         yozuv = {"nom": e.name, "yol": e.path, "hajm": 0, "soni": 0, "papka": True}
+        if tez.MAVJUD:
+            ui.holat(f"Hisoblanmoqda: {e.name}...", True)
+            yozuv["hajm"], yozuv["soni"] = tez.papka_hajmi(os.path.abspath(e.path), tozalash.himoya_royxati(),
+                                                         tozalash.RUXSAT_ILDIZLARI, toxtat)
+            natija.append(yozuv)
+            if toxtat and toxtat():
+                break
+            continue
         for _, st in fayllarni_aylan([e.path], chetlash=set(), yashirin_otkaz=False):
             yozuv["hajm"] += st.st_size
             yozuv["soni"] += 1

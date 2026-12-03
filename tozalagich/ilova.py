@@ -13,7 +13,7 @@ Modullar:
 import argparse
 import os
 
-from . import VERSIYA, avtozagruzka, dublikat, monitor, skaner, tozalash, ui, xotira
+from . import VERSIYA, avtozagruzka, dublikat, monitor, skaner, tez, tozalash, ui, xotira
 
 
 # ------------------------------------------------------------- RAM tozalash
@@ -304,7 +304,8 @@ def asosiy_menyu():
         ui.ekranni_tozala()
         ui.sarlavha("KOMPYUTER NAZORATCHISI va TOZALAGICH")
         rejim = "Administrator" if tozalash.admin_mi() else "oddiy foydalanuvchi"
-        print(ui.rang(f"  versiya {VERSIYA}  •  to'liq o'zbekcha  •  {rejim}", ui.KULRANG))
+        skaner_turi = "C++ tezkor skaner" if tez.MAVJUD else "Python skaner"
+        print(ui.rang(f"  versiya {VERSIYA}  •  to'liq o'zbekcha  •  {rejim}  •  {skaner_turi}", ui.KULRANG))
         holat = monitor.qisqa_holat()
         if holat:
             print()
