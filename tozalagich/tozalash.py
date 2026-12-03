@@ -44,6 +44,18 @@ STANDART_SOZLAMALAR = {
     "avto_ram_foiz": 85,        # RAM shu foizdan ko'p band bo'lsa tozalanadi
     "avto_ram_daqiqa": 10,      # necha daqiqada bir tekshiriladi
     "istisnolar": [],           # hech qachon tegilmaydigan papka/fayllar
+    # ---- 3.0: ko'rinish va avtomatlashtirish
+    "mavzu": "yorug",           # yorug | qorongi
+    "asosiy_rang": "kok",       # kok | yashil | binafsha | toq_sariq | qizil | moviy
+    "shrift": 100,              # shrift o'lchami, foizda (80–140)
+    "standart_usul": "aqlli",   # aqlli | karantin | butunlay — keraksiz fayllar uchun
+    "karantin_avto": False,     # karantin_kun dan eski to'plamlarni ishga tushganda o'chirish
+    "ogohlantirish": True,      # RAM/disk ogohlantirishlari (Windows ilovasi)
+    "ogoh_ram_foiz": 90,
+    "ogoh_disk_gb": 10,
+    "jadval": "yoq",            # yoq | kunlik | haftalik — rejalashtirilgan tozalash
+    "jadval_vaqt": "12:00",
+    "jadval_kun": "MON",
 }
 SOZLAMA = {k: (list(v) if isinstance(v, list) else v) for k, v in STANDART_SOZLAMALAR.items()}
 
@@ -70,23 +82,71 @@ def _json_yoz(yol, malumot):
 
 
 _MINIMAL_QIYMAT = {"eski_kun": 1, "katta_mb": 1, "dublikat_min_kb": 0, "karantin_kun": 1,
-                   "avto_ram_foiz": 30, "avto_ram_daqiqa": 1}
+                   "avto_ram_foiz": 30, "avto_ram_daqiqa": 1, "shrift": 80, "ogoh_ram_foiz": 50,
+                   "ogoh_disk_gb": 1}
+_TANLOVLAR = {
+    "mavzu": ("yorug", "qorongi"),
+    "asosiy_rang": ("kok", "yashil", "binafsha", "toq_sariq", "qizil", "moviy"),
+    "standart_usul": ("aqlli", "karantin", "butunlay"),
+    "jadval": ("yoq", "kunlik", "haftalik"),
+    "jadval_kun": ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"),
+}
 
 
 def sozlamalarni_yukla():
     """Sozlamalar faylini o'qiydi. Noto'g'ri qiymatlar e'tiborsiz qoldiriladi."""
-    d = _json_oqi(SOZLAMA_FAYL, {})
+    _qollash(_json_oqi(SOZLAMA_FAYL, {}))
+
+
+def _qollash(d):
+    """Lug'atdagi to'g'ri qiymatlarni SOZLAMA ga yozadi. Qaytaradi: qo'llangan kalitlar soni."""
     if not isinstance(d, dict):
-        return
+        return 0
+    soni = 0
     for k, standart in STANDART_SOZLAMALAR.items():
         if k not in d or type(d[k]) is not type(standart):
             continue
         qiymat = d[k]
         if k in _MINIMAL_QIYMAT and qiymat < _MINIMAL_QIYMAT[k]:
             continue
+        if k in _TANLOVLAR and qiymat not in _TANLOVLAR[k]:
+            continue
+        if k == "jadval_vaqt" and not _vaqt_togrimi(qiymat):
+            continue
         if isinstance(qiymat, list):
             qiymat = [p for p in qiymat if isinstance(p, str) and p.strip()]
         SOZLAMA[k] = qiymat
+        soni += 1
+    return soni
+
+
+def _vaqt_togrimi(matn):
+    try:
+        soat, daqiqa = matn.split(":")
+        return len(daqiqa) == 2 and 0 <= int(soat) <= 23 and 0 <= int(daqiqa) <= 59
+    except (ValueError, AttributeError):
+        return False
+
+
+def sozlamalarni_eksport(yol):
+    """Sozlamalarni JSON faylga saqlaydi. Qaytaradi: True/False."""
+    try:
+        with open(str(yol), "w", encoding="utf-8") as f:
+            json.dump({"dastur": "Kompyuter Tozalagich", "sozlamalar": SOZLAMA}, f, indent=1, ensure_ascii=False)
+        return True
+    except OSError:
+        return False
+
+
+def sozlamalarni_import(yol):
+    """JSON fayldan sozlamalarni o'qiydi va saqlaydi. Qaytaradi: qo'llangan sozlamalar soni (0 — xato)."""
+    d = _json_oqi(yol, None)
+    if isinstance(d, dict) and isinstance(d.get("sozlamalar"), dict):
+        d = d["sozlamalar"]
+    soni = _qollash(d)
+    if soni:
+        sozlamalarni_saqla()
+    return soni
 
 
 def sozlamalarni_saqla():
@@ -360,6 +420,9 @@ _AMAL_NOMLARI = {
     "tiklash": "Tiklandi",
     "papka": "Bo'sh papka",
     "karantin_ochirish": "Karantindan o'chirildi",
+    "maydalash": "Maydalandi",
+    "ram": "RAM tozalandi",
+    "jadval": "Rejalashtirilgan",
 }
 
 

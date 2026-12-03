@@ -1,7 +1,8 @@
-# 🧹 Kompyuter Nazoratchisi va Tozalagich
+# 🧹 Kompyuter Nazoratchisi va Tozalagich 3.0
 
-Kompyuter holatini kuzatish, **operativ xotirani (RAM) tozalash** va diskni **xavfsiz** tozalash uchun
-to'liq o'zbek tilidagi dastur. Ikki ko'rinishda keladi:
+Kompyuterni **tezlashtirish**, **operativ xotirani (RAM) tozalash**, diskni **xavfsiz** tozalash va
+kompyuter holatini kuzatish uchun to'liq o'zbek tilidagi dastur. Fayllarni skanerlash **C++ da yozilgan
+ko'p oqimli dvigatel** bilan ishlaydi — Python versiyasidan 3–5 barobar tezroq.
 
 | Versiya | Fayl | Kim uchun |
 |---|---|---|
@@ -22,53 +23,107 @@ Python o'rnatish shart emas — tayyor faylni ishga tushiring:
 
 | | |
 |---|---|
-| Versiya | 2.0.0 |
+| Versiya | 3.0.0 (C++ tezkor skaner ichida) |
 | Tizim | Windows 10 / 11 (64-bit) |
-| Hajmi | ~12.3 MB, bitta fayl, o'rnatish talab qilinmaydi |
-| SHA256 | `5A44AFE642084D36454AF53CB77313DC5319D2A5D545221824CFA3ECBC4776C6` |
+| Hajmi | ~12.5 MB, bitta fayl, o'rnatish talab qilinmaydi |
+| SHA256 | `A8043B03607A6C3C8A2EFF9D9EE403EB5592A8A859D670DF00229BB4E75172C9` |
 
 **Qanday ishlatiladi:**
 1. `KompyuterTozalagich.exe` faylini istalgan joyga (masalan, Ish stoliga) ko'chiring.
 2. Ikki marta bosing — ilova ochiladi.
-3. RAMni chuqur tozalash uchun ilovadagi **«🛡 Administrator rejimi»** tugmasini bosing
-   (yoki faylni o'ng tugma bilan bosib → *Administrator sifatida ishga tushirish*).
+3. RAMni chuqur tozalash, Windows yangilanishlari keshi va tiklash nuqtasi uchun ilovadagi
+   **«🛡 Administrator rejimi»** tugmasini bosing.
 
 > **Windows ogohlantirsa:** fayl raqamli imzoga ega bo'lmagani uchun Windows SmartScreen
 > «Windows kompyuteringizni himoya qildi» deb chiqarishi mumkin. **«Batafsil» → «Baribir ishga
 > tushirish»** ni bosing. Fayl haqiqiyligini tekshirish uchun PowerShell'da:
 > `Get-FileHash KompyuterTozalagich.exe` — natija yuqoridagi SHA256 bilan bir xil bo'lishi kerak.
 
-Kodni o'zgartirgandan keyin yangi `.exe` yasash uchun `exe_yasash.bat` ni ishga tushiring
-(natija `dist\` papkasida chiqadi; tarqatish uchun uni `tayyor_dastur\` ga ko'chiring).
-
 ---
 
 ## ✨ Imkoniyatlar
 
+### Asosiy
 | Bo'lim | Nima qiladi |
 |---|---|
-| ⚡ **RAMni tozalash** | Dasturlar ishlatmay turgan xotirani bo'shatadi (Windows: har bir dasturning ishchi to'plami; Administrator rejimida tizimning standby keshi ham). Dasturlar yopilmaydi, ma'lumot yo'qolmaydi. **Avtomatik rejim**: RAM belgilangan foizdan oshsa, har N daqiqada o'zi tozalaydi |
-| 🏠 **Bosh sahifa / jonli monitor** | CPU, RAM, disk, disk/tarmoq tezligi, batareya, harorat, eng og'ir dasturlar |
-| 🩺 **Salomatlik tahlili** | Disk to'lishi, RAM yetishmasligi, uzoq vaqt o'chirilmaganlik, harorat haqida ogohlantirish |
-| ⚙ **Jarayonlar** | Dasturlarni CPU/RAM bo'yicha saralash, qidirish va **yopish** (muhim tizim jarayonlari himoyalangan) |
-| 🚀 **Avtozagruzka** | Kompyuter yoqilganda ishga tushadigan dasturlar; Windowsda bir bosishda o'chirish/yoqish (Task Manager usuli, qaytariladi) |
-| 🧹 **Keraksiz fayllar** | Temp, brauzer keshi, eskiz keshi, crash-dump, pip/npm keshi, savat; papkalardagi `.tmp`, `.bak`, `.log`, `Thumbs.db`, bo'sh fayllar |
+| 🏠 **Bosh sahifa** | CPU, RAM, disk ko'rsatkichlari va **salomatlik balli (0–100)**; bir bosishda tezlashtirish tugmasi |
+| 🚀 **Bir bosishda tezlashtirish** *(3.0)* | RAM + vaqtinchalik fayllar + DirectX/GPU keshi + DNS keshi + (ixtiyoriy) «Yuqori unumdorlik» quvvat rejimi — bitta tugma bilan |
+| ⚡ **RAMni tozalash** | Ishlatilmayotgan xotirani bo'shatadi (Administrator rejimida standby keshi ham). Dasturlar yopilmaydi. **Avtomatik rejim** |
+
+### Tozalash
+| Bo'lim | Nima qiladi |
+|---|---|
+| 🧹 **Keraksiz fayllar** | Temp, brauzer keshi, eskiz keshi, crash-dump, pip/npm keshi, savat, **DirectX/GPU shader keshi** *(3.0)*; Administrator rejimida **Windows yangilanishlari keshi, Delivery Optimization, eski tizim jurnallari va xato hisobotlari** *(3.0)* |
+| 🕵 **Maxfiylik izlari** *(3.0)* | Oxirgi ochilgan fayllar ro'yxati, jump list, Office va Explorer keshlari (fayllarning o'ziga tegilmaydi) |
 | 🗂 **Dublikatlar** | Mazmuni 100% bir xil fayllar (hajm → qisman xesh → to'liq BLAKE2 xesh), aqlli tanlov bilan |
 | 📦 **Katta / eski fayllar** | Belgilangan hajmdan katta yoki uzoq vaqt ishlatilmagan fayllar |
 | 📊 **Papkalar hajmi** | Diskda nima ko'p joy egallayotganini ko'rsatadi; papkalar ichiga kirib borish mumkin |
-| 📁 **Bo'sh papkalar** | Ichida hech narsa yo'q papkalarni topib o'chiradi (konsol) |
+| 🧩 **Fayl turlari tahlili** *(3.0)* | Joyni video, rasm, arxiv, dastur va boshqalar qanchadan egallayotgani — grafik bilan |
+| 🔥 **Fayl maydalagich** *(3.0)* | Fayl ustiga 1/3/7 marta tasodifiy ma'lumot yozib o'chiradi — qayta tiklab bo'lmaydi |
+
+### Asboblar
+| Bo'lim | Nima qiladi |
+|---|---|
+| 📀 **O'rnatilgan dasturlar** *(3.0)* | Barcha dasturlar hajmi va sanasi bilan; qidirish va o'chirish |
+| ⏻ **Avtozagruzka** | Kompyuter yoqilganda ishga tushadigan dasturlarni o'chirish/yoqish (qaytariladi) |
+| ⚙ **Jarayonlar** | CPU/RAM bo'yicha saralash, qidirish va yopish (muhim tizim jarayonlari himoyalangan) |
+| 🌐 **Internet va tarmoq** *(3.0)* | Yuklab olish tezligi, 5 ta saytgacha ping, DNS keshini tozalash, lokal/tashqi IP |
+| 💽 **Disk salomatligi** *(3.0)* | SSD/HDD holati (SMART), harorat, eskirish, ishlagan soat; bo'limlar to'lganligi |
+| 🔋 **Quvvat rejimi** *(3.0)* | Muvozanatli / Yuqori unumdorlik / Tejash rejimlarini almashtirish, batareya holati |
+| ↩ **Tiklash nuqtasi** *(3.0)* | Windows tizimni tiklash nuqtasini yaratish va ro'yxati |
 | ♻ **Karantin va tarix** | O'chirilganlarni qayta tiklash, karantinni bo'shatish, barcha amallar tarixi |
-| 🧭 **To'liq tozalash** | Hammasini qadamma-qadam bajaradigan yordamchi, oxirida RAM ham (konsol) |
+
+## ⚙️ Sozlamalar
+
+Konsolda **15 — Sozlamalar**, Windows ilovasida **🔧 Sozlamalar** bo'limida (umumiy):
+
+| Sozlama | Standart | Ma'nosi |
+|---|---|---|
+| 🎨 Mavzu *(3.0)* | yorug' | Yorug' yoki **qorong'i** ko'rinish |
+| 🎨 Asosiy rang *(3.0)* | ko'k | 6 ta rang: ko'k, yashil, binafsha, to'q sariq, qizil, moviy |
+| 🔠 Shrift o'lchami *(3.0)* | 100% | 80–140% — ko'zi charchaganlar uchun |
+| 🪟 Windows bilan ishga tushirish *(3.0)* | o'chiq | Kompyuter yoqilganda kichraytirilgan holda ochiladi |
+| ⏰ Rejalashtirilgan tozalash *(3.0)* | o'chiq | Har kuni yoki har haftada belgilangan soatda xavfsiz tozalash (Windows vazifalar rejalashtiruvchisi), natija ekran burchagida xabar qilinadi |
+| 🚫 Istisnolar *(3.0)* | — | Bu papka va fayllarga dastur hech qachon tegmaydi |
+| 🧹 Standart tozalash usuli *(3.0)* | aqlli | Aqlli / doim karantinga / doim butunlay |
+| ♻ Karantinni avtomatik bo'shatish *(3.0)* | o'chiq | Muddati o'tgan karantin dastur ochilganda o'chiriladi |
+| 🔔 Ogohlantirishlar *(3.0)* | yoqiq, 90%, 10 GB | RAM to'lsa yoki diskda joy kam qolsa ekran burchagida xabar |
+| 💾 Eksport / import *(3.0)* | — | Sozlamalarni faylga saqlash va boshqa kompyuterga ko'chirish |
+| Eski / katta fayl chegarasi | 180 kun / 200 MB | Qidiruvlar uchun |
+| Dublikat minimal hajmi | 10 KB | Bundan kichik fayllar hisobga olinmaydi |
+| Karantin muddati | 30 kun | Eslatma va avtomatik bo'shatish uchun |
+| Qo'shimcha papkalar | — | Shaxsiy papkalardan tashqari skanerlanadigan papkalar |
+| Avtomatik RAM tozalash | o'chiq, 85%, 10 daqiqa | Windows ilovasi ochiq turganda ishlaydi |
+
+## ⚡ C++ tezkor skaner
+
+Fayl tizimini aylanib chiqish `cpp/tez.cpp` da yozilgan va `tozalagich/_tez.dll` ga yig'ilgan.
+U bir nechta oqimda (8 tagacha) `FindFirstFileExW` (katta buferli rejim) bilan ishlaydi, uzun yo'llarni
+(`\\?\`) qo'llab-quvvatlaydi va symlink/junction'larga kirmaydi. Python `ctypes` orqali chaqiradi —
+qo'shimcha kutubxona kerak emas. DLL topilmasa, dastur avtomatik ravishda Python skaneriga o'tadi
+(natija bir xil, testlar buni tekshiradi).
+
+| Amal (uy papkasi, ~110 000 fayl) | Python | C++ | Tezlik |
+|---|---|---|---|
+| Barcha fayllarni aylanish | 1.58 s | 0.36 s | **4.4×** |
+| Eng katta 300 ta fayl | 1.59 s | 0.35 s | **4.5×** |
+| Eski fayllar | 1.65 s | 0.33 s | **5.0×** |
+| Papkalar hajmi (uy papkasi) | 15.4 s | 5.7 s | **2.7×** |
+| Papkalar hajmi (`C:\`) | 15.5 s | 3.6 s | **4.3×** |
+
+DLL ni qayta yig'ish (MinGW-w64 kerak): `cpp\yigish.bat`.
+C++ skanerni o'chirish (taqqoslash uchun): `KOMPYUTER_TOZALAGICH_TEZ=0` muhit o'zgaruvchisi.
 
 ## 🛡️ Xavfsizlik
 
-- Tizim papkalari (`Windows`, `Program Files`, `ProgramData`, `/usr`, `/etc`, `/System` …) **hech qachon** tekshirilmaydi va o'chirilmaydi.
+- Tizim papkalari (`Windows`, `Program Files`, `ProgramData`, `/usr`, `/etc`, `/System` …) **hech qachon** tekshirilmaydi va o'chirilmaydi. Istisno: Administrator rejimida aniq belgilangan keshlar (`Windows\Temp`, `SoftwareDistribution\Download` va h.k.).
+- Siz qo'shgan **istisnolar** hamma joyda (C++ skaner, maydalagich, karantin) hisobga olinadi.
 - `pagefile.sys`, `hiberfil.sys`, `ntuser.dat`, `desktop.ini` kabi muhim fayllar himoyalangan.
 - `node_modules`, `.git`, `venv`, `AppData` kabi dasturiy papkalar oddiy skanerlashda o'tkazib yuboriladi.
 - Brauzer tozalashda faqat kesh o'chiriladi — **parollar, tarix va xatcho'plarga tegilmaydi**.
 - `csrss.exe`, `lsass.exe`, `svchost.exe`, `winlogon.exe` kabi muhim jarayonlarni yopib bo'lmaydi.
-- Avtozagruzkadagi dastur o'chirilmaydi — faqat avtomatik ishga tushishi to'xtatiladi.
-- Har bir tozalash alohida karantin to'plamiga saqlanadi va `manifest.json` orqali asl joyiga qaytariladi.
+- Rejalashtirilgan va bir bosishli tozalash faqat **«past» xavfli** (butunlay xavfsiz) toifalarga tegadi.
+- Tarmoq funksiyalari faqat siz tugmani bosganingizda ishlaydi; dastur hech qanday ma'lumot yubormaydi.
 
 ## 📦 O'rnatish
 
@@ -82,44 +137,35 @@ pip install -r requirements.txt
 
 Eng oson yo'li — **`windows_ilova.bat`** faylini ikki marta bosing (u `psutil` ni o'zi o'rnatadi).
 
-Yoki buyruq bilan:
-
 ```bash
-pythonw windows_ilova.py     # konsol oynasisiz
-python  windows_ilova.py
+pythonw windows_ilova.py                  # konsol oynasisiz
+python  windows_ilova.py --kichik         # kichraytirilgan holda ochish
+python  windows_ilova.py --jim-tozalash   # oynasiz xavfsiz tozalash + bildirishnoma
 ```
 
 ### Alohida .exe fayl yasash
 
-Python o'rnatilmagan kompyuterlarda ishlatish uchun **`exe_yasash.bat`** ni ishga tushiring.
-U PyInstaller orqali bitta faylli ilova yig'adi:
-
-```
-dist\KompyuterTozalagich.exe     (~12 MB)
-```
-
-Bu faylni istalgan Windows 10/11 kompyuterga ko'chirib ishlatish mumkin.
-
-> **RAMni chuqur tozalash** (tizim keshi) uchun ilovani **Administrator** sifatida oching —
-> ilova ichidagi «🛡 Administrator rejimi» tugmasini bosish kifoya.
+**`exe_yasash.bat`** ni ishga tushiring — u (MinGW bo'lsa) C++ DLL ni qayta yig'adi va PyInstaller
+orqali bitta faylli `dist\KompyuterTozalagich.exe` yasaydi. Tarqatish uchun uni `tayyor_dastur\` ga ko'chiring.
 
 ## ⌨️ Konsol versiyasi
 
 ```bash
-python main.py              # asosiy menyu
-python main.py --ram        # RAMni darhol tozalash, savol bermasdan
-python main.py --monitor    # jonli monitor
-python main.py --malumot    # kompyuter haqida ma'lumot va salomatlik tahlili
-python main.py --tozalash   # to'liq tozalash yordamchisi
-python main.py --rangsiz    # ranglarsiz rejim
-python main.py --help       # barcha parametrlar
-python -m tozalagich        # main.py bilan bir xil
+python main.py                  # asosiy menyu (17 — qo'shimcha asboblar)
+python main.py --tezlash        # bir bosishda tezlashtirish
+python main.py --ram            # RAMni darhol tozalash, savol bermasdan
+python main.py --jim-tozalash   # savolsiz xavfsiz tozalash (skriptlar uchun)
+python main.py --monitor        # jonli monitor
+python main.py --malumot        # kompyuter haqida ma'lumot va salomatlik tahlili
+python main.py --tozalash       # to'liq tozalash yordamchisi
+python main.py --rangsiz        # ranglarsiz rejim
+python main.py --help           # barcha parametrlar
+python -m tozalagich            # main.py bilan bir xil
 ```
 
-Windowsda `ishga_tushirish.bat` ni ikki marta bosish ham mumkin.
-
-Paket sifatida o'rnatilsa (`pip install .`), ikkita buyruq paydo bo'ladi:
-`kompyuter-tozalagich` (konsol) va `kompyuter-tozalagich-oyna` (Windows ilovasi).
+Windowsda `ishga_tushirish.bat` ni ikki marta bosish ham mumkin. Paket sifatida o'rnatilsa
+(`pip install .`), `kompyuter-tozalagich` (konsol) va `kompyuter-tozalagich-oyna` (Windows ilovasi)
+buyruqlari paydo bo'ladi.
 
 ### RAM tozalash qanday ishlaydi?
 
@@ -132,27 +178,13 @@ Paket sifatida o'rnatilsa (`pip install .`), ikkita buyruq paydo bo'ladi:
 Dasturlar kerakli xotirani keyin qayta yuklaydi, shuning uchun samara vaqtinchalik bo'lishi mumkin.
 Doimiy samara uchun og'ir dasturlarni yoping va avtozagruzkani kamaytiring.
 
-## ⚙️ Sozlamalar
-
-Konsolda **15 — Sozlamalar**, Windows ilovasida **🔧 Sozlamalar** bo'limida o'zgartiriladi (umumiy):
-
-| Sozlama | Standart | Ma'nosi |
-|---|---|---|
-| Eski fayl chegarasi | 180 kun | Shuncha kun o'zgarmagan fayl "eski" hisoblanadi |
-| Katta fayl chegarasi | 200 MB | "Katta fayllar" qidiruvi uchun minimal hajm |
-| Dublikat minimal hajmi | 10 KB | Bundan kichik fayllar dublikat qidirishda hisobga olinmaydi |
-| Karantin muddati | 30 kun | Shundan keyin karantinni tozalash eslatiladi |
-| Qo'shimcha papkalar | — | Shaxsiy papkalardan tashqari skanerlanadigan papkalar |
-| Avtomatik RAM tozalash | o'chiq, 85%, 10 daqiqa | Windows ilovasi ochiq turganda ishlaydi |
-
-Dastur ma'lumotlari shu papkada saqlanadi:
+### Ma'lumotlar papkasi
 
 ```
 ~/.kompyuter_tozalagich/        (Windowsda: C:\Users\<siz>\.kompyuter_tozalagich)
 ├── sozlamalar.json
 ├── tarix.json
 ├── xatolar.log
-├── hisobotlar/
 └── karantin/<sana_vaqt>/manifest.json
 ```
 
@@ -164,29 +196,33 @@ Boshqa joy kerak bo'lsa, `KOMPYUTER_TOZALAGICH_PAPKA` muhit o'zgaruvchisini o'rn
 kompyuter_tozalagich/
 ├── tayyor_dastur/
 │   └── KompyuterTozalagich.exe   # ⬇️ tayyor Windows dasturi
-├── windows_ilova.py        # 🪟 grafik Windows ilovasi (tkinter)
-├── windows_ilova.bat       #    uni ikki marta bosib ochish
-├── exe_yasash.bat          #    bitta .exe faylga yig'ish (PyInstaller)
+├── windows_ilova.py        # 🪟 grafik Windows ilovasi (tkinter): 20 bo'lim, mavzular, bildirishnomalar
 ├── main.py                 # ⌨️ konsol versiyasi
-├── ishga_tushirish.bat     #    uni ikki marta bosib ochish
+├── cpp/
+│   ├── tez.cpp             # ⚡ C++ ko'p oqimli skaner
+│   └── yigish.bat          #    uni _tez.dll ga yig'ish (MinGW-w64)
 ├── tozalagich/             # umumiy paket (ikkala versiya uchun)
-│   ├── __init__.py         # versiya
-│   ├── __main__.py         # python -m tozalagich
+│   ├── _tez.dll            # yig'ilgan C++ skaner
+│   ├── tez.py              # C++ skanerga ctypes ko'prigi
 │   ├── ilova.py            # konsol menyusi, buyruq qatori
-│   ├── xotira.py           # ⚡ RAM tozalash
-│   ├── avtozagruzka.py     # 🚀 avtomatik ishga tushadigan dasturlar
+│   ├── konsol_asboblar.py  # konsol: qo'shimcha asboblar menyusi (17)
+│   ├── asboblar.py         # disk salomatligi, dasturlar, quvvat, tiklash nuqtasi, fayl turlari, maydalagich
+│   ├── tarmoq.py           # internet tezligi, ping, DNS, IP
+│   ├── rejalashtirish.py   # tezlashtirish, rejalashtirilgan tozalash, Windows bilan ishga tushirish
+│   ├── xotira.py           # RAM tozalash
+│   ├── avtozagruzka.py     # avtomatik ishga tushadigan dasturlar
 │   ├── monitor.py          # monitoring, jarayonlar, salomatlik tahlili
-│   ├── skaner.py           # keraksiz/katta/eski fayllar, papkalar hajmi, bo'sh papkalar
+│   ├── skaner.py           # keraksiz/katta/eski fayllar, maxfiylik izlari, papkalar hajmi
 │   ├── dublikat.py         # takroriy fayllar
 │   ├── tozalash.py         # himoya, karantin, o'chirish, tarix, sozlamalar
 │   └── ui.py               # konsol: ranglar, jadvallar, kiritish
-├── tests/                  # pytest testlari
-├── requirements.txt
-├── requirements-dev.txt
+├── tests/                  # pytest testlari (49 ta)
+├── windows_ilova.bat, ishga_tushirish.bat, exe_yasash.bat
+├── requirements.txt, requirements-dev.txt
 └── pyproject.toml
 ```
 
-Barcha fayl o'chirish amallari faqat `tozalash.py` orqali bajariladi — himoya tekshiruvi bitta joyda.
+Barcha fayl o'chirish amallari `tozalash.py` dagi himoya tekshiruvidan o'tadi.
 
 ## 🧪 Testlar
 
@@ -199,20 +235,15 @@ Testlar vaqtinchalik papkada ishlaydi va sizning haqiqiy fayllaringiz yoki sozla
 
 ## 📝 O'zgarishlar
 
+**3.0.0**
+- ⚡ **C++ ko'p oqimli skaner** — fayl qidirish 3–5 barobar tezlashdi (DLL bo'lmasa Python skaneri ishlaydi).
+- 🎨 Yangi dizayn: **qorong'i mavzu**, 6 ta asosiy rang, shrift o'lchami, guruhlangan yon menyu, ekran burchagidagi **bildirishnomalar**, bosh sahifada **salomatlik balli**.
+- 10 ta yangi funksiya: bir bosishda tezlashtirish, disk salomatligi, o'rnatilgan dasturlar, fayl maydalagich, maxfiylik izlari, internet va tarmoq, fayl turlari tahlili, quvvat rejimi, tiklash nuqtasi, kengaytirilgan Windows tozalash (yangilanishlar keshi, DirectX keshi, tizim jurnallari).
+- 10 ta yangi sozlama: mavzu, asosiy rang, shrift o'lchami, Windows bilan ishga tushirish, rejalashtirilgan tozalash, istisnolar, standart tozalash usuli, karantinni avtomatik bo'shatish, RAM/disk ogohlantirishlari, eksport/import.
+- Konsol: **17 — Qo'shimcha asboblar** menyusi, `--tezlash` va `--jim-tozalash` parametrlari.
+
 **2.0.0**
-- 🪟 Yangi **Windows ilovasi** (`windows_ilova.py`): 11 bo'limli oynali interfeys, fonda ishlaydigan skanerlar, ustun bo'yicha saralash, `.exe` yig'ish skripti.
-- ⬇️ Tayyor `tayyor_dastur/KompyuterTozalagich.exe` loyiha bilan birga keladi.
-- ⚡ **RAMni tozalash** (konsol: 4-band va `--ram`; ilova: alohida bo'lim va bosh sahifadagi tugma). Avtomatik rejim.
-- 🚀 **Avtozagruzka** boshqaruvi.
-- 📊 **Papkalar hajmi** tahlili.
-- ⚙ Jarayonlarni **yopish** (muhim tizim jarayonlari himoyalangan).
-- To'liq tozalash yordamchisiga 5-bosqich — RAM qo'shildi.
-- Salomatlik tahlilida bir xil nomli jarayonlar takrorlanmaydi.
-- Konsolsiz (`pythonw`) ishga tushganda chiqish oqimi yo'qligi sababli yiqilish oldi olindi.
+- 🪟 Yangi **Windows ilovasi**, tayyor `.exe`, **RAMni tozalash**, avtozagruzka, papkalar hajmi, jarayonlarni yopish.
 
 **1.1.0**
-- Loyiha `tozalagich/` paketiga ajratildi; `python -m tozalagich` va `pip install .` qo'llab-quvvatlanadi.
-- Buyruq qatori parametrlari: `--monitor`, `--malumot`, `--tozalash`, `--versiya`, `--help`.
-- Tuzatildi: bir soniyada ikki marta karantinga olinganda oldingi to'plam manifesti ustidan yozilishi.
-- Sozlamalar fayli tekshiriladi; saqlab bo'lmasa xato ko'rsatiladi.
-- `requirements.txt`, `pyproject.toml`, testlar va README qo'shildi.
+- Loyiha `tozalagich/` paketiga ajratildi; buyruq qatori parametrlari, testlar va README qo'shildi.

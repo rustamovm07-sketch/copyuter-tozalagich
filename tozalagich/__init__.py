@@ -5,5 +5,5 @@ import sys
 if sys.version_info < (3, 8):
     raise SystemExit("Bu dastur uchun Python 3.8 yoki undan yangi versiya kerak.")
 
-VERSIYA = "2.0.0"
+VERSIYA = "3.0.0"
 __version__ = VERSIYA

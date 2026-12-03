@@ -32,6 +32,9 @@ kompyuter-tozalagich-oyna = "windows_ilova:main"
 packages = ["tozalagich"]
 py-modules = ["windows_ilova"]
 
+[tool.setuptools.package-data]
+tozalagich = ["_tez.dll"]
+
 [tool.setuptools.dynamic]
 version = { attr = "tozalagich.VERSIYA" }
 

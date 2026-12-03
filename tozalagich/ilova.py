@@ -12,8 +12,10 @@ Modullar:
 """
 import argparse
 import os
+from pathlib import Path
 
-from . import VERSIYA, avtozagruzka, dublikat, monitor, skaner, tez, tozalash, ui, xotira
+from . import (VERSIYA, avtozagruzka, dublikat, konsol_asboblar, monitor, rejalashtirish, skaner, tez, tozalash,
+               ui, xotira)
 
 
 # ------------------------------------------------------------- RAM tozalash
@@ -174,10 +176,60 @@ def _qoshimcha_papkalar_menyusi():
                 ui.xato("Bunday raqam yo'q.")
 
 
-def sozlamalar_menyusi():
+def _istisnolar_menyusi():
     S = tozalash.SOZLAMA
     while True:
+        ui.bolim("Istisnolar — bu papka va fayllarga hech qachon tegilmaydi")
+        for i, p in enumerate(S["istisnolar"], 1):
+            print(f"  {i}. {p}")
+        if not S["istisnolar"]:
+            print("  (hozircha yo'q)")
+        tanlov = ui.menyu([("1", "Qo'shish"), ("2", "Olib tashlash"), ("0", "Orqaga")])
+        if tanlov == "0":
+            return
+        if tanlov == "1":
+            yol = konsol_asboblar._yol_kirit("Papka yoki fayl yo'li")
+            if yol and os.path.lexists(yol) and yol not in S["istisnolar"]:
+                S["istisnolar"].append(yol)
+                tozalash.sozlamalarni_saqla()
+                ui.muvaffaqiyat("Qo'shildi.")
+            elif yol:
+                ui.xato("Topilmadi yoki allaqachon ro'yxatda.")
+        elif tanlov == "2" and S["istisnolar"]:
+            n = ui.butun_son_kirit("Raqam", 1, 1)
+            if n <= len(S["istisnolar"]):
+                S["istisnolar"].pop(n - 1)
+                tozalash.sozlamalarni_saqla()
+
+
+def _jadval_sozlash():
+    davr = {"1": "yoq", "2": "kunlik", "3": "haftalik"}[ui.menyu(
+        [("1", "O'chirish"), ("2", "Har kuni"), ("3", "Har hafta")], "Avtomatik tozalash")]
+    vaqt, kun = tozalash.SOZLAMA["jadval_vaqt"], tozalash.SOZLAMA["jadval_kun"]
+    if davr != "yoq":
+        vaqt = ui.kirit("Soat (SS:DD)", vaqt)
+        if not tozalash._vaqt_togrimi(vaqt):
+            ui.xato("Vaqt noto'g'ri. Masalan: 21:30")
+            return
+        if davr == "haftalik":
+            kunlar = list(rejalashtirish.KUNLAR.items())
+            for i, (_, nom) in enumerate(kunlar, 1):
+                print(f"  {i}. {nom}")
+            kun = kunlar[min(7, ui.butun_son_kirit("Kun raqami", 1, 1)) - 1][0]
+    ok, xabar = rejalashtirish.jadval_ornat(davr, vaqt, kun)
+    if ok:
+        tozalash.SOZLAMA.update({"jadval": davr, "jadval_vaqt": vaqt, "jadval_kun": kun})
+        tozalash.sozlamalarni_saqla()
+    (ui.muvaffaqiyat if ok else ui.xato)(xabar)
+
+
+def sozlamalar_menyusi():
+    S = tozalash.SOZLAMA
+    usullar = {"aqlli": "aqlli", "karantin": "doim karantinga", "butunlay": "doim butunlay"}
+    while True:
         ui.sarlavha("SOZLAMALAR")
+        jadval = {"yoq": "o'chirilgan", "kunlik": f"har kuni {S['jadval_vaqt']}",
+                  "haftalik": f"har {rejalashtirish.KUNLAR[S['jadval_kun']]} {S['jadval_vaqt']}"}[S["jadval"]]
         tanlov = ui.menyu([
             ("1", f"Eski fayl chegarasi: {S['eski_kun']} kun"),
             ("2", f"Katta fayl chegarasi: {S['katta_mb']} MB"),
@@ -185,10 +237,45 @@ def sozlamalar_menyusi():
             ("4", f"Karantinda saqlash muddati: {S['karantin_kun']} kun"),
             ("5", f"Qo'shimcha papkalar: {len(S['qoshimcha_papkalar'])} ta"),
             ("6", "Hamma sozlamalarni asl holatiga qaytarish"),
+            ("7", f"Istisnolar: {len(S['istisnolar'])} ta"),
+            ("8", f"Keraksiz fayllar uchun standart usul: {usullar[S['standart_usul']]}"),
+            ("9", f"Muddati o'tgan karantinni avtomatik o'chirish: {'ha' if S['karantin_avto'] else 'yoq'}"),
+            ("10", f"Rejalashtirilgan avtomatik tozalash: {jadval}"),
+            ("11", f"Windows bilan birga ishga tushirish: {'ha' if rejalashtirish.windows_bilan_bormi() else 'yoq'}"),
+            ("12", "Sozlamalarni faylga eksport qilish"),
+            ("13", "Sozlamalarni fayldan import qilish"),
             ("0", "Orqaga"),
         ])
         if tanlov == "0":
             return
+        if tanlov == "7":
+            _istisnolar_menyusi()
+        elif tanlov == "8":
+            kalitlar = list(usullar)
+            S["standart_usul"] = kalitlar[int(ui.menyu([(str(i), v) for i, v in enumerate(usullar.values(), 1)],
+                                                       "Usul")) - 1]
+            tozalash.sozlamalarni_saqla()
+        elif tanlov == "9":
+            S["karantin_avto"] = not S["karantin_avto"]
+            tozalash.sozlamalarni_saqla()
+        elif tanlov == "10":
+            _jadval_sozlash()
+            ui.enter_kuting()
+        elif tanlov == "11":
+            ok, xabar = rejalashtirish.windows_bilan(not rejalashtirish.windows_bilan_bormi())
+            (ui.muvaffaqiyat if ok else ui.xato)(xabar)
+            ui.enter_kuting()
+        elif tanlov == "12":
+            yol = konsol_asboblar._yol_kirit("Fayl nomi", str(Path.home() / "tozalagich_sozlamalari.json"))
+            if yol:
+                (ui.muvaffaqiyat if tozalash.sozlamalarni_eksport(yol) else ui.xato)(f"Eksport: {yol}")
+            ui.enter_kuting()
+        elif tanlov == "13":
+            yol = konsol_asboblar._yol_kirit("Sozlamalar fayli")
+            soni = tozalash.sozlamalarni_import(yol) if yol else 0
+            (ui.muvaffaqiyat if soni else ui.xato)(f"{soni} ta sozlama yuklandi." if soni
+                                                   else "Yaroqli sozlamalar topilmadi.")
+            ui.enter_kuting()
         if tanlov == "1":
             S["eski_kun"] = ui.butun_son_kirit("Yangi qiymat (kun)", S["eski_kun"], 1)
         elif tanlov == "2":
@@ -299,6 +386,7 @@ def asosiy_menyu():
         "14": tozalash.tarix_menyusi,
         "15": sozlamalar_menyusi,
         "16": yordam,
+        "17": konsol_asboblar.asboblar_menyusi,
     }
     while True:
         ui.ekranni_tozala()
@@ -332,6 +420,7 @@ def asosiy_menyu():
             ("14", "Tozalash tarixi"),
             ("15", "Sozlamalar"),
             ("16", "Yordam va xavfsizlik qoidalari"),
+            ("17", ui.rang("QO'SHIMCHA ASBOBLAR — tezlashtirish, disk, internet, dasturlar...", ui.QALIN)),
             ("0", "Chiqish"),
         ])
         if tanlov == "0":
@@ -357,7 +446,17 @@ def _parametrlar(argv=None):
                        help="to'liq tozalash yordamchisini ishga tushirish")
     rejim.add_argument("--ram", action="store_true",
                        help="operativ xotirani (RAM) darhol tozalash, savol bermasdan")
+    rejim.add_argument("--tezlash", action="store_true",
+                       help="bir bosishda tezlashtirish (RAM, vaqtinchalik fayllar, DNS)")
+    rejim.add_argument("--jim-tozalash", action="store_true",
+                       help="savolsiz xavfsiz tozalash (rejalashtirilgan vazifa uchun)")
     return p.parse_args(argv)
+
+
+def _jim_tozalash():
+    n = rejalashtirish.jim_tozalash()
+    ui.muvaffaqiyat(f"{ui.son(n['fayllar'])} ta fayl o'chirildi — diskda {ui.hajm(n['disk'])}, "
+                    f"operativ xotirada {ui.hajm(n['ram'])} bo'shadi.")
 
 
 def main(argv=None):
@@ -370,7 +469,15 @@ def main(argv=None):
     bitta_amal = (monitor.jonli_monitor if args.monitor else
                   monitor.tizim_malumoti if args.malumot else
                   toliq_tozalash if args.tozalash else
-                  (lambda: ramni_tozalash_amali(chuqur=True, savol=False)) if args.ram else None)
+                  (lambda: ramni_tozalash_amali(chuqur=True, savol=False)) if args.ram else
+                  konsol_asboblar.tezlashtirish_menyusi if args.tezlash else
+                  _jim_tozalash if args.jim_tozalash else None)
+    try:
+        soni, hajm = rejalashtirish.karantin_avto()
+        if soni:
+            ui.info(f"Muddati o'tgan karantin o'chirildi: {ui.son(soni)} ta fayl, {ui.hajm(hajm)}.")
+    except OSError:
+        pass
     try:
         if bitta_amal:
             bitta_amal()

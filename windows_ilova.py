@@ -8,6 +8,10 @@ Ishga tushirish:
     python  windows_ilova.py
     windows_ilova.bat            — ikki marta bosish
 
+Parametrlar:
+    --kichik          oyna kichraytirilgan holda ochiladi (Windows bilan birga ishga tushganda)
+    --jim-tozalash    oynasiz xavfsiz tozalash va bildirishnoma (rejalashtirilgan vazifa uchun)
+
 Konsol versiyasi alohida va o'zgarmagan holda qoladi:  python main.py
 Ikkala versiya ham bitta `tozalagich` paketidan foydalanadi, shuning uchun
 xavfsizlik qoidalari (himoyalangan papkalar, karantin, tarix) bir xil.
@@ -38,21 +42,76 @@ if sys.stderr is None:
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from tozalagich import VERSIYA, avtozagruzka, dublikat, monitor, skaner, tez, tozalash, ui, xotira
+from tozalagich import (VERSIYA, asboblar, avtozagruzka, dublikat, monitor, rejalashtirish, skaner, tarmoq, tez,
+                        tozalash, ui, xotira)
 from tozalagich.tozalash import SOZLAMA
 
 ui.rangsiz_qil()
 WINDOWS = os.name == "nt"
 LOYIHA_PAPKA = Path(__file__).resolve().parent
-
-RANG = {
-    "fon": "#f3f4f6", "karta": "#ffffff", "chegara": "#e5e7eb",
-    "yon": "#111827", "yon_hover": "#1f2937", "yon_tanlangan": "#2563eb", "yon_matn": "#d1d5db",
-    "matn": "#111827", "kul": "#6b7280", "asosiy": "#2563eb", "asosiy_hover": "#1d4ed8",
-    "yashil": "#16a34a", "sariq": "#d97706", "qizil": "#dc2626",
-}
 SHRIFT = "Segoe UI" if WINDOWS else "TkDefaultFont"
 MONO = "Consolas" if WINDOWS else "TkFixedFont"
+
+# ================================================================ Mavzular
+PALITRALAR = {
+    "yorug": {
+        "fon": "#f3f4f6", "karta": "#ffffff", "chegara": "#e5e7eb", "maydon": "#ffffff",
+        "tugma": "#e5e7eb", "tugma_hover": "#d1d5db", "pastki": "#e5e7eb",
+        "yon": "#111827", "yon_hover": "#1f2937", "yon_matn": "#d1d5db", "yon_bolim": "#6b7280",
+        "matn": "#111827", "kul": "#6b7280",
+        "yashil": "#16a34a", "sariq": "#d97706", "qizil": "#dc2626",
+    },
+    "qorongi": {
+        "fon": "#0f172a", "karta": "#1e293b", "chegara": "#334155", "maydon": "#0f172a",
+        "tugma": "#334155", "tugma_hover": "#475569", "pastki": "#1e293b",
+        "yon": "#020617", "yon_hover": "#1e293b", "yon_matn": "#cbd5e1", "yon_bolim": "#64748b",
+        "matn": "#e2e8f0", "kul": "#94a3b8",
+        "yashil": "#22c55e", "sariq": "#f59e0b", "qizil": "#ef4444",
+    },
+}
+URGU_RANGLARI = {  # kalit: (asosiy, hover, nomi)
+    "kok": ("#2563eb", "#1d4ed8", "Ko'k"),
+    "yashil": ("#16a34a", "#15803d", "Yashil"),
+    "binafsha": ("#7c3aed", "#6d28d9", "Binafsha"),
+    "toq_sariq": ("#ea580c", "#c2410c", "To'q sariq"),
+    "qizil": ("#e11d48", "#be123c", "Qizil"),
+    "moviy": ("#0891b2", "#0e7490", "Moviy"),
+}
+RANG = {}
+_OLCHAM = [1.0]
+
+
+def _aralash(a, b, t):
+    """a rangidan t ulush, b rangidan (1-t) ulush."""
+    a, b = a.lstrip("#"), b.lstrip("#")
+    q = [round(int(a[i:i + 2], 16) * t + int(b[i:i + 2], 16) * (1 - t)) for i in (0, 2, 4)]
+    return "#%02x%02x%02x" % tuple(q)
+
+
+def mavzuni_qolla():
+    """SOZLAMA dagi mavzu, asosiy rang va shrift o'lchamini RANG/sh() ga qo'llaydi."""
+    qorongi = SOZLAMA.get("mavzu") == "qorongi"
+    RANG.clear()
+    RANG.update(PALITRALAR["qorongi" if qorongi else "yorug"])
+    asosiy, hover, _ = URGU_RANGLARI.get(SOZLAMA.get("asosiy_rang"), URGU_RANGLARI["kok"])
+    RANG["asosiy"] = asosiy
+    RANG["asosiy_hover"] = hover
+    RANG["yon_tanlangan"] = asosiy
+    RANG["tanlov"] = _aralash(asosiy, RANG["karta"], 0.45 if qorongi else 0.18)
+    RANG["asosiy_och"] = _aralash(asosiy, RANG["fon"], 0.45)
+    _OLCHAM[0] = max(0.8, min(1.4, SOZLAMA.get("shrift", 100) / 100.0))
+
+
+def sh(n, *uslub):
+    """Foydalanuvchi tanlagan o'lchamga moslangan shrift."""
+    return (SHRIFT, max(7, round(n * _OLCHAM[0])), *uslub)
+
+
+def px(n):
+    return int(round(n * _OLCHAM[0]))
+
+
+mavzuni_qolla()
 
 
 # =============================================================== Yordamchilar
@@ -128,14 +187,48 @@ def tozalash_natija_matni(n, usul):
         qatorlar.append(f"{ui.son(n['yoq'])} ta fayl allaqachon yo'q edi.")
     if n["xatolar"]:
         qatorlar.append(f"{ui.son(sum(n['xatolar'].values()))} ta faylni tozalab bo'lmadi:")
-        for sabab, soni in n["xatolar"].most_common(4):
+        for sabab, soni in n["xatolar"].most_common(3):
             qatorlar.append(f"   • {ui.son(soni)} ta — {sabab}")
     return "\n".join(qatorlar)
+
+
+def natija_darajasi(n):
+    return "ok" if n["ok"] and not n["xatolar"] else "ogoh" if n["ok"] or n["xatolar"] else "info"
 
 
 def papkalar_matni(ildizlar):
     nomlar = [os.path.basename(p.rstrip("\\/")) or p for p in ildizlar]
     return ", ".join(nomlar) if len(nomlar) <= 6 else ", ".join(nomlar[:6]) + f" va yana {len(nomlar) - 6} ta"
+
+
+def salomatlik_bali(qatorlar):
+    """Salomatlik tahlili natijasidan 0–100 ball."""
+    bal = 100 - sum(20 if d == "xavf" else 8 if d == "ogoh" else 0 for d, _ in qatorlar)
+    return max(0, min(100, bal))
+
+
+def ball_bahosi(bal):
+    if bal >= 85:
+        return "A'lo", RANG["yashil"]
+    if bal >= 65:
+        return "Yaxshi", RANG["yashil"]
+    if bal >= 40:
+        return "E'tibor kerak", RANG["sariq"]
+    return "Yomon", RANG["qizil"]
+
+
+def doira_chiz(k, olcham, foiz, matn, pastki, rang):
+    """Aylana ko'rsatkich (RAM va salomatlik balli uchun)."""
+    k.delete("all")
+    q = olcham * 0.09
+    k.create_oval(q, q, olcham - q, olcham - q, outline=RANG["chegara"], width=q)
+    if foiz is not None and foiz >= 99.5:  # Tk deyarli to'liq yoyni noto'g'ri chizadi
+        k.create_oval(q, q, olcham - q, olcham - q, outline=rang, width=q)
+    elif foiz is not None and foiz > 0:
+        k.create_arc(q, q, olcham - q, olcham - q, start=90, extent=-min(359.9, 3.6 * foiz), style="arc",
+                     outline=rang, width=q)
+    k.create_text(olcham / 2, olcham * 0.45, text=matn, font=(SHRIFT, int(olcham / 8), "bold"), fill=RANG["matn"])
+    k.create_text(olcham / 2, olcham * 0.66, text=pastki, font=(SHRIFT, max(8, int(olcham / 20))), fill=RANG["kul"])
 
 
 # ================================================================ Vidjetlar
@@ -153,7 +246,7 @@ class Jadval(ttk.Frame):
             self.tv.column("#0", width=420, stretch=True)
         for kalit, nom, kenglik, joy in ustunlar:
             self.tv.heading(kalit, text=nom, anchor=joy, command=lambda k=kalit: self.sarala(k))
-            self.tv.column(kalit, width=kenglik, minwidth=40, anchor=joy, stretch=(joy == "w"))
+            self.tv.column(kalit, width=px(kenglik), minwidth=40, anchor=joy, stretch=(joy == "w"))
         sb = ttk.Scrollbar(self, orient="vertical", command=self.tv.yview)
         self.tv.configure(yscrollcommand=sb.set)
         self.tv.grid(row=0, column=0, sticky="nsew")
@@ -162,8 +255,9 @@ class Jadval(ttk.Frame):
         self.rowconfigure(0, weight=1)
         self.tv.tag_configure("qizil", foreground=RANG["qizil"])
         self.tv.tag_configure("yashil", foreground=RANG["yashil"])
+        self.tv.tag_configure("sariq", foreground=RANG["sariq"])
         self.tv.tag_configure("kul", foreground=RANG["kul"])
-        self.tv.tag_configure("qalin", font=(SHRIFT, 10, "bold"))
+        self.tv.tag_configure("qalin", font=sh(10, "bold"))
 
     def tozala(self):
         self.tv.delete(*self.tv.get_children())
@@ -215,10 +309,110 @@ class Karta(ttk.Frame):
         self.tafsil.configure(text=tafsil)
 
 
+class Aylanuvchi(tk.Frame):
+    """Sichqoncha g'ildiragi bilan aylantiriladigan ramka (ichidagi vidjetlar `ichki` ga joylanadi)."""
+
+    def __init__(self, ota, bg, chiziq=True):
+        super().__init__(ota, bg=bg)
+        self.kanvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
+        self.ichki = tk.Frame(self.kanvas, bg=bg)
+        self._oyna = self.kanvas.create_window(0, 0, window=self.ichki, anchor="nw")
+        if chiziq:
+            sb = ttk.Scrollbar(self, orient="vertical", command=self.kanvas.yview)
+            self.kanvas.configure(yscrollcommand=sb.set)
+            sb.pack(side="right", fill="y")
+        self.kanvas.pack(side="left", fill="both", expand=True)
+        self.ichki.bind("<Configure>", lambda e: self.kanvas.configure(scrollregion=self.kanvas.bbox("all")))
+        self.kanvas.bind("<Configure>", lambda e: self.kanvas.itemconfigure(self._oyna, width=e.width))
+
+    def aylantir(self, delta):
+        if self.ichki.winfo_reqheight() > self.kanvas.winfo_height():
+            self.kanvas.yview_scroll(int(-delta / 120) or (-1 if delta > 0 else 1), "units")
+
+
+class Bildirishnoma(tk.Toplevel):
+    """Ekranning pastki o'ng burchagida chiqadigan, o'zi yopiladigan xabar (toast)."""
+    faol = []
+
+    def __init__(self, ota, sarlavha, matn, daraja="ok", bosilsa=None, vaqt=6000):
+        super().__init__(ota)
+        self.withdraw()
+        self.overrideredirect(True)
+        try:
+            self.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        rang = {"ok": RANG["yashil"], "ogoh": RANG["sariq"], "xavf": RANG["qizil"]}.get(daraja, RANG["asosiy"])
+        belgi = {"ok": "✔", "ogoh": "⚠", "xavf": "✖"}.get(daraja, "ℹ")
+        k = RANG["karta"]
+        self.configure(bg=rang)
+        ich = tk.Frame(self, bg=k, padx=14, pady=10)
+        ich.pack(fill="both", expand=True, padx=(5, 0))
+        yuqori = tk.Frame(ich, bg=k)
+        yuqori.pack(fill="x")
+        tk.Label(yuqori, text=f"{belgi}  {sarlavha}", font=sh(10, "bold"), fg=rang, bg=k).pack(side="left")
+        x = tk.Label(yuqori, text="✕", font=sh(10), fg=RANG["kul"], bg=k, cursor="hand2")
+        x.pack(side="right", padx=(12, 0))
+        x.bind("<Button-1>", lambda e: self.yop())
+        tk.Label(ich, text=matn, font=sh(9), fg=RANG["matn"], bg=k, wraplength=px(340),
+                 justify="left").pack(anchor="w", pady=(4, 0))
+        if bosilsa:
+            tk.Label(ich, text="Ochish uchun bosing", font=sh(8), fg=RANG["kul"], bg=k).pack(anchor="w", pady=(4, 0))
+
+            def bos(_e):
+                self.yop()
+                bosilsa()
+
+            for w in (ich, *ich.winfo_children()):
+                if w is not yuqori:
+                    w.bind("<Button-1>", bos)
+        self.update_idletasks()
+        w = max(px(360), self.winfo_reqwidth())
+        h = self.winfo_reqheight()
+        Bildirishnoma.faol = [t for t in Bildirishnoma.faol if t.winfo_exists()]
+        siljish = sum(t.winfo_height() + 10 for t in Bildirishnoma.faol)
+        x0 = self.winfo_screenwidth() - w - 20
+        y0 = self.winfo_screenheight() - h - 70 - siljish
+        self.geometry(f"{w}x{h}+{x0}+{max(10, y0)}")
+        Bildirishnoma.faol.append(self)
+        self.deiconify()
+        self._shaffoflik(0.0)
+        self.after(vaqt, self.yop)
+
+    def _shaffoflik(self, a):
+        try:
+            self.attributes("-alpha", a)
+        except tk.TclError:
+            return
+        if a < 0.97:
+            self.after(20, lambda: self._shaffoflik(a + 0.12))
+
+    def yop(self):
+        if self in Bildirishnoma.faol:
+            Bildirishnoma.faol.remove(self)
+        try:
+            self.destroy()
+        except tk.TclError:
+            pass
+
+
 def tugmalar_qatori(ota, **kw):
     f = ttk.Frame(ota, style=kw.pop("style", "Sahifa.TFrame"))
     f.pack(fill="x", **kw)
     return f
+
+
+def matn_maydoni(ota, **kw):
+    t = tk.Text(ota, relief="flat", bg=RANG["karta"], fg=RANG["matn"], insertbackground=RANG["matn"],
+                padx=14, pady=12, highlightthickness=1, highlightbackground=RANG["chegara"],
+                selectbackground=RANG["asosiy"], selectforeground="white", **kw)
+    return t
+
+
+def royxat_maydoni(ota, **kw):
+    return tk.Listbox(ota, relief="flat", font=sh(10), highlightthickness=1, highlightbackground=RANG["chegara"],
+                      bg=RANG["maydon"], fg=RANG["matn"], selectbackground=RANG["asosiy"],
+                      selectforeground="white", activestyle="none", **kw)
 
 
 # ================================================================== Sahifalar
@@ -232,7 +426,7 @@ class Sahifa(ttk.Frame):
         self._birinchi = True
         ttk.Label(self, text=self.sarlavha, style="Sarlavha.TLabel").pack(anchor="w")
         if self.izoh:
-            ttk.Label(self, text=self.izoh, style="Izoh.TLabel", wraplength=860,
+            ttk.Label(self, text=self.izoh, style="Izoh.TLabel", wraplength=px(880),
                       justify="left").pack(anchor="w", pady=(2, 14))
         self.qur()
 
@@ -250,6 +444,12 @@ class Sahifa(ttk.Frame):
     def tik(self):
         """Sahifa ko'rinib turganda har 1.5 soniyada chaqiriladi."""
 
+    def amal(self, *parametr):
+        """Boshqa sahifadan kelgan buyruq (masalan, «skanerlash»)."""
+
+    def bildir(self, sarlavha, matn, daraja="info", **kw):
+        self.ilova.bildir(sarlavha, matn, daraja, **kw)
+
 
 # ----------------------------------------------------------------- Bosh sahifa
 class BoshSahifa(Sahifa):
@@ -259,29 +459,36 @@ class BoshSahifa(Sahifa):
     def qur(self):
         kartalar = ttk.Frame(self, style="Sahifa.TFrame")
         kartalar.pack(fill="x")
+
+        sk = ttk.Frame(kartalar, style="Karta.TFrame", padding=(14, 10))
+        sk.grid(row=0, column=0, sticky="nsew")
+        ttk.Label(sk, text="Salomatlik balli", style="KartaNom.TLabel").pack(anchor="w")
+        self.kanvas = tk.Canvas(sk, width=130, height=130, bg=RANG["karta"], highlightthickness=0)
+        self.kanvas.pack(pady=(4, 0))
+        self.baho = ttk.Label(sk, text="tahlil qilinmoqda...", style="KartaTafsil.TLabel")
+        self.baho.pack()
+        doira_chiz(self.kanvas, 130, None, "—", "ball", RANG["kul"])
+
         self.kartalar = {}
-        for i, (kalit, nom) in enumerate([("cpu", "Protsessor (CPU)"), ("ram", "Operativ xotira (RAM)"),
-                                          ("disk", "Tizim diski")]):
+        for i, (kalit, nom) in enumerate([("cpu", "Protsessor (CPU)"), ("ram", "Xotira (RAM)"),
+                                          ("disk", "Tizim diski")], start=1):
             k = Karta(kartalar, nom)
-            k.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 12, 0))
+            k.grid(row=0, column=i, sticky="nsew", padx=(12, 0))
             kartalar.columnconfigure(i, weight=1, uniform="karta")
             self.kartalar[kalit] = k
 
         amallar = tugmalar_qatori(self, pady=(18, 6))
-        ttk.Button(amallar, text="⚡  RAMni tozalash", style="Asosiy.TButton",
-                   command=self.ram).pack(side="left")
-        ttk.Button(amallar, text="🧹  Keraksiz fayllarni topish",
-                   command=lambda: self.ilova.korsat("keraksiz", "tizim")).pack(side="left", padx=8)
-        ttk.Button(amallar, text="🩺  Salomatlik tahlili", command=self.tahlil).pack(side="left")
-        ttk.Button(amallar, text="🚀  Avtozagruzka",
-                   command=lambda: self.ilova.korsat("avto")).pack(side="left", padx=8)
+        ttk.Button(amallar, text="🚀  Bir bosishda tezlashtirish", style="Katta.TButton",
+                   command=lambda: self.ilova.korsat("tezlash", "boshla")).pack(side="left")
+        ttk.Button(amallar, text="⚡  RAM", command=self.ram).pack(side="left", padx=(12, 6))
+        ttk.Button(amallar, text="🧹  Keraksiz fayllar",
+                   command=lambda: self.ilova.korsat("keraksiz", "tizim")).pack(side="left")
+        ttk.Button(amallar, text="🩺  Tahlil", command=self.tahlil).pack(side="left", padx=6)
         self.natija = ttk.Label(self, text="", style="Natija.TLabel", justify="left")
         self.natija.pack(anchor="w", pady=(4, 0))
 
-        ttk.Label(self, text="Salomatlik tahlili", style="Bolim.TLabel").pack(anchor="w", pady=(14, 6))
-        self.matn = tk.Text(self, height=8, wrap="word", relief="flat", font=(SHRIFT, 10),
-                            bg=RANG["karta"], fg=RANG["matn"], padx=14, pady=12,
-                            highlightthickness=1, highlightbackground=RANG["chegara"])
+        ttk.Label(self, text="Salomatlik tahlili", style="Bolim.TLabel").pack(anchor="w", pady=(12, 6))
+        self.matn = matn_maydoni(self, height=8, wrap="word", font=sh(10))
         self.matn.pack(fill="both", expand=True)
         for teg, rang in (("ok", RANG["yashil"]), ("ogoh", RANG["sariq"]), ("xavf", RANG["qizil"])):
             self.matn.tag_configure(teg, foreground=rang)
@@ -294,6 +501,13 @@ class BoshSahifa(Sahifa):
         for daraja, matn in qatorlar:
             self.matn.insert("end", belgilar.get(daraja, "") + matn + "\n\n", daraja)
         self.matn.configure(state="disabled")
+
+    def _tahlil_keldi(self, qatorlar):
+        self._matn_yoz(qatorlar)
+        bal = salomatlik_bali(qatorlar)
+        baho, rang = ball_bahosi(bal)
+        doira_chiz(self.kanvas, 130, bal, str(bal), "/ 100", rang)
+        self.baho.configure(text=baho)
 
     def birinchi_marta(self):
         self.tik()
@@ -323,12 +537,72 @@ class BoshSahifa(Sahifa):
         if monitor.psutil is None:
             self._matn_yoz([("ogoh", "Salomatlik tahlili uchun psutil kutubxonasi kerak.")])
             return
-        self.ilova.fonda(monitor.salomatlik_tahlili, self._matn_yoz, "Kompyuter tahlil qilinmoqda...",
+        self.ilova.fonda(monitor.salomatlik_tahlili, self._tahlil_keldi, "Kompyuter tahlil qilinmoqda...",
                          navbatga=navbatga)
 
     def ram(self):
-        self.ilova.ram_tozala(lambda n: self.natija.configure(
-            text=ram_natija_matni(n).split("\n")[0] + ("   " + ram_ogohlar_matni(n) if n["xabarlar"] else "")))
+        def tugadi(n):
+            self.natija.configure(text=ram_natija_matni(n).split("\n")[0]
+                                  + ("   " + ram_ogohlar_matni(n) if n["xabarlar"] else ""))
+            self.bildir("RAM tozalandi", ram_natija_matni(n), "ok" if n["bushadi"] else "info")
+
+        self.ilova.ram_tozala(tugadi)
+
+
+# --------------------------------------------------------------- Tezlashtirish
+class TezlashSahifa(Sahifa):
+    sarlavha = "Bir bosishda tezlashtirish"
+    izoh = ("Bitta tugma bilan kompyuter yengillashadi. Shaxsiy fayllaringiz, parollar va brauzer tarixiga "
+            "tegilmaydi — faqat xavfsiz deb belgilangan vaqtinchalik ma'lumotlar o'chiriladi.")
+    QADAMLAR = [
+        "⚡  Operativ xotira (RAM) bo'shatiladi — hech bir dastur yopilmaydi",
+        "🗑  Vaqtinchalik fayllar, xato hisobotlari, DirectX/GPU va eskiz keshlari o'chiriladi",
+        "🌐  DNS keshi yangilanadi — saytlar manzili qaytadan aniqlanadi",
+        "🔋  (ixtiyoriy) quvvat rejimi «Yuqori unumdorlik»ga o'tkaziladi",
+        "♻  (sozlamada yoqilgan bo'lsa) eskirgan karantin o'chiriladi",
+    ]
+
+    def qur(self):
+        k = ttk.Frame(self, style="Karta.TFrame", padding=20)
+        k.pack(fill="x")
+        chap = ttk.Frame(k, style="KartaIchi.TFrame")
+        chap.pack(side="left", fill="both", expand=True)
+        ttk.Label(chap, text="Nima qilinadi:", style="KartaNom.TLabel").pack(anchor="w", pady=(0, 6))
+        for q in self.QADAMLAR:
+            ttk.Label(chap, text=q, style="Karta.TLabel").pack(anchor="w", pady=1)
+        ong = ttk.Frame(k, style="KartaIchi.TFrame")
+        ong.pack(side="right", padx=(16, 0))
+        ttk.Button(ong, text="🚀  Tezlashtirish", style="Katta.TButton", command=self.boshla).pack(fill="x")
+        self.quvvat = tk.BooleanVar(value=False)
+        ttk.Checkbutton(ong, text="Quvvat rejimini ham o'zgartirish", variable=self.quvvat,
+                        style="Karta.TCheckbutton").pack(anchor="w", pady=(10, 0))
+        if WINDOWS and not admin_mi():
+            ttk.Label(ong, text="Administrator rejimida RAM\nchuqurroq tozalanadi.",
+                      style="KartaTafsil.TLabel").pack(anchor="w", pady=(6, 0))
+
+        self.xulosa = ttk.Label(self, text="", style="Xulosa.TLabel")
+        self.xulosa.pack(anchor="w", pady=(16, 6))
+        self.jadval = Jadval(self, [("qadam", "Qadam", 240, "w"), ("holat", "Holati", 90, "center"),
+                                    ("natija", "Natija", 560, "w")], balandlik=6, tanlash="none")
+        self.jadval.pack(fill="both", expand=True)
+
+    def amal(self, *parametr):
+        if parametr and parametr[0] == "boshla":
+            self.boshla()
+
+    def boshla(self):
+        quvvat = self.quvvat.get()
+        self.xulosa.configure(text="Tezlashtirilmoqda...")
+        self.ilova.fonda(lambda: rejalashtirish.tezlashtir(quvvat=quvvat, bosqich=self.ilova.fon_xabar),
+                         self._tugadi, "Tezlashtirilmoqda...")
+
+    def _tugadi(self, n):
+        self.jadval.tozala()
+        for nom, ok, matn in n["qadamlar"]:
+            self.jadval.qosh([nom, "✔ bajarildi" if ok else "✖ xato", matn], tags=("yashil",) if ok else ("qizil",))
+        matn = f"✔ Tayyor!  Diskda {ui.hajm(n['disk'])}, operativ xotirada {ui.hajm(n['ram'])} bo'shadi."
+        self.xulosa.configure(text=matn)
+        self.bildir("Kompyuter tezlashtirildi", matn[2:], "ok")
 
 
 # ---------------------------------------------------------------- RAM sahifasi
@@ -356,19 +630,19 @@ class RamSahifa(Sahifa):
         ttk.Checkbutton(b, text="Chuqur tozalash — tizim keshi ham (Administrator kerak)",
                         variable=self.chuqur, style="Karta.TCheckbutton").pack(anchor="w", pady=(10, 0))
         if WINDOWS and not admin_mi():
-            q = ttk.Frame(b, style="Karta.TFrame")
+            q = ttk.Frame(b, style="KartaIchi.TFrame")
             q.pack(anchor="w", pady=(4, 0))
             ttk.Label(q, text="Hozir oddiy rejimdasiz.", style="KartaTafsil.TLabel").pack(side="left")
             ttk.Button(q, text="🛡  Administrator sifatida qayta ochish", style="Kichik.TButton",
                        command=self.ilova.admin_qilib_och).pack(side="left", padx=8)
-        self.natija = ttk.Label(b, text="", style="KartaNatija.TLabel", wraplength=640, justify="left")
+        self.natija = ttk.Label(b, text="", style="KartaNatija.TLabel", wraplength=px(640), justify="left")
         self.natija.pack(anchor="w", pady=(12, 0))
-        self.ogohlar = ttk.Label(b, text="", style="KartaOgoh.TLabel", wraplength=640, justify="left")
+        self.ogohlar = ttk.Label(b, text="", style="KartaOgoh.TLabel", wraplength=px(640), justify="left")
         self.ogohlar.pack(anchor="w", pady=(2, 8))
 
         ttk.Separator(b).pack(fill="x", pady=6)
         ttk.Label(b, text="Avtomatik tozalash", style="KartaNom.TLabel").pack(anchor="w")
-        q = ttk.Frame(b, style="Karta.TFrame")
+        q = ttk.Frame(b, style="KartaIchi.TFrame")
         q.pack(anchor="w", pady=(6, 2))
         il = self.ilova
         ttk.Checkbutton(q, text="Yoqish:  RAM band bo'lishi", variable=il.avto_ram,
@@ -400,25 +674,14 @@ class RamSahifa(Sahifa):
         self.tik()
         self.jadvalni_yangila()
 
-    def _chiz(self, h):
-        k = self.kanvas
-        k.delete("all")
-        k.create_oval(18, 18, 182, 182, outline=RANG["chegara"], width=18)
-        if not h:
-            k.create_text(100, 100, text="—", font=(SHRIFT, 26, "bold"), fill=RANG["kul"])
-            return
-        foiz = h["foiz"]
-        k.create_arc(18, 18, 182, 182, start=90, extent=-min(359.9, 3.6 * foiz), style="arc",
-                     outline=foiz_rangi(foiz), width=18)
-        k.create_text(100, 88, text=f"{foiz:.0f}%", font=(SHRIFT, 26, "bold"), fill=RANG["matn"])
-        k.create_text(100, 130, text="band", font=(SHRIFT, 10), fill=RANG["kul"])
-
     def tik(self):
         h = xotira.xotira_holati()
-        self._chiz(h)
         if h:
+            doira_chiz(self.kanvas, 200, h["foiz"], f"{h['foiz']:.0f}%", "band", foiz_rangi(h["foiz"]))
             self.malumot.configure(text=f"Jami: {ui.hajm(h['jami'])}\nBand: {ui.hajm(h['band'])}   "
                                         f"Bo'sh: {ui.hajm(h['bosh'])}")
+        else:
+            doira_chiz(self.kanvas, 200, None, "—", "", RANG["kul"])
         self.avto_holat.configure(text=self.ilova.avto_oxirgi_matn)
 
     def tozala(self):
@@ -427,6 +690,7 @@ class RamSahifa(Sahifa):
     def _tugadi(self, n):
         self.natija.configure(text=ram_natija_matni(n))
         self.ogohlar.configure(text=ram_ogohlar_matni(n))
+        self.bildir("RAM tozalandi", ram_natija_matni(n).split("\n")[0], "ok" if n["bushadi"] else "info")
         self.tik()
         self.jadvalni_yangila()
 
@@ -438,7 +702,7 @@ class RamSahifa(Sahifa):
     def yop(self):
         tanlov = self.jadval.tanlangan()
         if not tanlov:
-            messagebox.showinfo("Jarayon", "Avval ro'yxatdan dasturni tanlang.")
+            self.bildir("Jarayon", "Avval ro'yxatdan dasturni tanlang.")
             return
         pid = self.jadval.xom[tanlov[0]]["pid"]
         nom = self.jadval.tv.set(tanlov[0], "nom")
@@ -472,7 +736,7 @@ class JarayonlarSahifa(Sahifa):
 
     def yangila(self, navbatga=False):
         if monitor.psutil is None:
-            messagebox.showwarning("psutil", "Bu bo'lim uchun psutil kutubxonasi kerak.")
+            self.bildir("psutil", "Bu bo'lim uchun psutil kutubxonasi kerak.", "ogoh")
             return
         self.ilova.fonda(monitor._jarayonlar_olish, self._keldi, "Jarayonlar o'lchanmoqda...", navbatga=navbatga)
 
@@ -496,7 +760,7 @@ class JarayonlarSahifa(Sahifa):
     def toxtat(self):
         tanlov = self.jadval.tanlangan()
         if not tanlov:
-            messagebox.showinfo("Jarayon", "Avval ro'yxatdan jarayonni tanlang.")
+            self.bildir("Jarayon", "Avval ro'yxatdan jarayonni tanlang.")
             return
         self.ilova.jarayonni_yop(self.jadval.xom[tanlov[0]]["pid"], self.jadval.tv.set(tanlov[0], "nom"),
                                  self.yangila)
@@ -505,19 +769,24 @@ class JarayonlarSahifa(Sahifa):
 # ------------------------------------------------------------ Keraksiz fayllar
 class KeraksizSahifa(Sahifa):
     sarlavha = "Keraksiz fayllar"
-    izoh = ("Vaqtinchalik fayllar, brauzer keshi, savat, eski jurnallar va boshqalar. Qatorni bosib "
-            "belgilang yoki belgini olib tashlang. Brauzerdagi parollar, tarix va xatcho'plarga tegilmaydi.")
+    izoh = ("Vaqtinchalik fayllar, brauzer keshi, savat, eski jurnallar, DirectX/GPU keshi va boshqalar. "
+            "Administrator rejimida Windows yangilanishlari keshi va tizim jurnallari ham qo'shiladi. "
+            "Qatorni bosib belgilang. Brauzerdagi parollar, tarix va xatcho'plarga tegilmaydi.")
 
-    def qur(self):
-        t = tugmalar_qatori(self, pady=(0, 8))
+    def _skaner_tugmalari(self, t):
         ttk.Button(t, text="🖥  Tizim keraksizlarini skanerlash", style="Asosiy.TButton",
                    command=lambda: self.skanerla("tizim")).pack(side="left")
         ttk.Button(t, text="📁  Shaxsiy papkalarni skanerlash",
                    command=lambda: self.skanerla("papka")).pack(side="left", padx=6)
         ttk.Button(t, text="Boshqa papka...", command=self.boshqa_papka).pack(side="left")
 
+    def qur(self):
+        t = tugmalar_qatori(self, pady=(0, 8))
+        self._skaner_tugmalari(t)
+
         p = tugmalar_qatori(self, side="bottom", pady=(10, 0))
-        self.usul = tk.StringVar(value="karantin")
+        su = SOZLAMA["standart_usul"]
+        self.usul = tk.StringVar(value=su if su != "aqlli" else "karantin")
         ttk.Radiobutton(p, text="Karantinga (qayta tiklash mumkin)", value="karantin",
                         variable=self.usul).pack(side="left")
         ttk.Radiobutton(p, text="Butunlay o'chirish (joy darhol bo'shaydi)", value="butunlay",
@@ -536,6 +805,10 @@ class KeraksizSahifa(Sahifa):
         self.toifalar = {}
         self.belgi = {}
 
+    def amal(self, *parametr):
+        if parametr:
+            self.skanerla(parametr[0])
+
     def _bosildi(self, e):
         if self.jadval.tv.identify_region(e.x, e.y) == "heading":
             return None
@@ -550,7 +823,10 @@ class KeraksizSahifa(Sahifa):
         tanlangan = [self.toifalar[i] for i, b in self.belgi.items() if b]
         soni = sum(len(t["fayllar"]) for t in tanlangan)
         self.jami.configure(text=f"Tanlandi: {ui.son(soni)} ta fayl, {ui.hajm(sum(t['hajm'] for t in tanlangan))}")
-        if tanlangan:  # hammasi xavfsiz bo'lsa — butunlay o'chirish tavsiya etiladi
+        su = SOZLAMA["standart_usul"]
+        if su != "aqlli":
+            self.usul.set(su)
+        elif tanlangan:  # hammasi xavfsiz bo'lsa — butunlay o'chirish tavsiya etiladi
             self.usul.set("butunlay" if all(t["xavf"] == "past" for t in tanlangan) else "karantin")
 
     def skanerla(self, tur, ildizlar=None):
@@ -567,7 +843,7 @@ class KeraksizSahifa(Sahifa):
         if not yol:
             return
         if tozalash.himoyalangan_mi(yol):
-            messagebox.showwarning("Himoya", "Bu tizim papkasi — himoya uchun tekshirilmaydi.")
+            self.bildir("Himoya", "Bu tizim papkasi yoki istisno — himoya uchun tekshirilmaydi.", "ogoh")
             return
         self.skanerla("papka", [os.path.normpath(yol)])
 
@@ -586,12 +862,12 @@ class KeraksizSahifa(Sahifa):
             self.belgi[iid] = belgi
         self._hisobla()
         if not toifalar:
-            self.jami.configure(text="Keraksiz fayl topilmadi — kompyuteringiz toza!")
+            self.jami.configure(text="Hech narsa topilmadi — kompyuteringiz toza!")
 
     def tozala(self):
         tanlangan = [(i, self.toifalar[i]) for i, b in self.belgi.items() if b]
         if not tanlangan:
-            messagebox.showinfo("Tozalash", "Avval tozalanadigan toifalarni belgilang.")
+            self.bildir("Tozalash", "Avval tozalanadigan toifalarni belgilang.")
             return
         fayllar = [f for _, t in tanlangan for f in t["fayllar"]]
         hajm = sum(t["hajm"] for _, t in tanlangan)
@@ -614,10 +890,28 @@ class KeraksizSahifa(Sahifa):
                 self.toifalar.pop(i, None)
                 self.belgi.pop(i, None)
             self._hisobla()
-            messagebox.showinfo("Natija", tozalash_natija_matni(n, usul))
+            self.bildir("Tozalash tugadi", tozalash_natija_matni(n, usul), natija_darajasi(n))
 
-        self.ilova.fonda(lambda: tozalash.fayllarni_tozala(fayllar, "Keraksiz fayllar: " + nomlar, usul),
+        self.ilova.fonda(lambda: tozalash.fayllarni_tozala(fayllar, f"{self.sarlavha}: " + nomlar, usul),
                          tugadi, "Tozalanmoqda...")
+
+
+class MaxfiylikSahifa(KeraksizSahifa):
+    sarlavha = "Maxfiylik izlari"
+    izoh = ("Kompyuterda qaysi fayllarni ochganingiz, qaysi dasturlarda nima qilganingiz haqidagi izlar: "
+            "oxirgi fayllar ro'yxati, jump list, Office va Explorer keshlari. Fayllaringizning o'zi O'CHIRILMAYDI — "
+            "faqat ular haqidagi yozuvlar tozalanadi.")
+
+    def _skaner_tugmalari(self, t):
+        ttk.Button(t, text="🕵  Izlarni qidirish", style="Asosiy.TButton",
+                   command=lambda: self.skanerla("maxfiylik")).pack(side="left")
+
+    def skanerla(self, tur="maxfiylik", ildizlar=None, navbatga=False):
+        self.ilova.fonda(skaner.maxfiylik_skanerla, self._keldi, "Maxfiylik izlari qidirilmoqda...",
+                         navbatga=navbatga)
+
+    def birinchi_marta(self):
+        self.skanerla(navbatga=True)
 
 
 # ------------------------------------------------------------------ Dublikatlar
@@ -645,7 +939,7 @@ class PapkaTanlovchi(ttk.Frame):
         if not yol:
             return
         if tozalash.himoyalangan_mi(yol):
-            messagebox.showwarning("Himoya", "Bu tizim papkasi — himoya uchun tekshirilmaydi.")
+            messagebox.showwarning("Himoya", "Bu tizim papkasi yoki istisno — himoya uchun tekshirilmaydi.")
             return
         self.ildizlar = [os.path.normpath(yol)]
         self.matn.configure(text=self.ildizlar[0])
@@ -711,8 +1005,8 @@ class DublikatSahifa(Sahifa):
         if not guruhlar:
             self.jami.configure(text="Dublikat fayllar topilmadi.")
         elif len(guruhlar) > len(self.guruhlar):
-            messagebox.showinfo("Dublikatlar", f"{len(guruhlar)} ta guruh topildi; eng kattalari "
-                                               f"{len(self.guruhlar)} tasi ko'rsatilmoqda.")
+            self.bildir("Dublikatlar", f"{len(guruhlar)} ta guruh topildi; eng kattalari "
+                                       f"{len(self.guruhlar)} tasi ko'rsatilmoqda.")
 
     def belgila(self):
         usul = self.USULLAR[self.usul.get()]
@@ -742,7 +1036,7 @@ class DublikatSahifa(Sahifa):
         else:
             guruhdagi = self.guruh_iidlari[self.fayl[iid][0]]
             if sum(1 for i in guruhdagi if i not in self.ochirilsin) <= 1:
-                messagebox.showinfo("Dublikat", "Har guruhda kamida bitta nusxa qolishi kerak.")
+                self.bildir("Dublikat", "Har guruhda kamida bitta nusxa qolishi kerak.", "ogoh")
                 return
             self.ochirilsin.add(iid)
         self._yangila()
@@ -750,7 +1044,7 @@ class DublikatSahifa(Sahifa):
     def tozala(self):
         fayllar = [self.fayl[i][1] for i in self.ochirilsin]
         if not fayllar:
-            messagebox.showinfo("Dublikat", "O'chiriladigan nusxa yo'q.")
+            self.bildir("Dublikat", "O'chiriladigan nusxa yo'q.")
             return
         if not messagebox.askyesno("Karantin", f"{ui.son(len(fayllar))} ta ortiqcha nusxa "
                                    f"({ui.hajm(sum(f.hajm for f in fayllar))}) karantinga ko'chiriladi.\n\n"
@@ -758,7 +1052,7 @@ class DublikatSahifa(Sahifa):
             return
 
         def tugadi(n):
-            messagebox.showinfo("Natija", tozalash_natija_matni(n, "karantin"))
+            self.bildir("Dublikatlar tozalandi", tozalash_natija_matni(n, "karantin"), natija_darajasi(n))
             self.qidir()
 
         self.ilova.fonda(lambda: tozalash.fayllarni_tozala(fayllar, "Dublikat fayllar", "karantin"),
@@ -818,7 +1112,7 @@ class KattaSahifa(Sahifa):
         try:
             qiymat = max(1, int(self.chegara.get()))
         except (tk.TclError, ValueError):
-            messagebox.showwarning("Qiymat", "Iltimos, butun son kiriting.")
+            self.bildir("Qiymat", "Iltimos, butun son kiriting.", "ogoh")
             return
         ildizlar = self.papkalar.ildizlar
         if self.rejim.get() == "Katta fayllar":
@@ -845,7 +1139,7 @@ class KattaSahifa(Sahifa):
     def tozala(self, usul):
         tanlov = self.jadval.tanlangan()
         if not tanlov:
-            messagebox.showinfo("Tozalash", "Avval ro'yxatdan fayllarni tanlang (Ctrl/Shift bilan bir nechtasini).")
+            self.bildir("Tozalash", "Avval ro'yxatdan fayllarni tanlang (Ctrl/Shift bilan bir nechtasini).")
             return
         fayllar = [self.fayllar[i] for i in tanlov]
         hajm = ui.hajm(sum(f.hajm for f in fayllar))
@@ -863,29 +1157,62 @@ class KattaSahifa(Sahifa):
                 if not os.path.lexists(self.fayllar[i].yol):
                     self.jadval.tv.delete(i)
                     self.fayllar.pop(i)
-            messagebox.showinfo("Natija", tozalash_natija_matni(n, usul))
+            self.bildir("Tozalash tugadi", tozalash_natija_matni(n, usul), natija_darajasi(n))
 
         self.ilova.fonda(lambda: tozalash.fayllarni_tozala(fayllar, self.rejim.get(), usul), tugadi,
                          "Tozalanmoqda...")
 
 
 # --------------------------------------------------------------- Papkalar hajmi
+class PapkaYoli(ttk.Frame):
+    """⬆ | yo'l | Tanlash... | C:\\ | [asosiy tugma] — papka tanlash qatori."""
+
+    def __init__(self, ota, tugma_matni, bajar):
+        super().__init__(ota, style="Sahifa.TFrame")
+        self.bajar = bajar
+        ttk.Button(self, text="⬆", width=3, command=self.yuqoriga).pack(side="left")
+        self.yol = tk.StringVar(value=str(Path.home()))
+        e = ttk.Entry(self, textvariable=self.yol)
+        e.pack(side="left", fill="x", expand=True, padx=6)
+        e.bind("<Return>", lambda ev: self.bajar())
+        ttk.Button(self, text="Tanlash...", command=self.tanla).pack(side="left")
+        if WINDOWS:
+            ttk.Button(self, text="C:\\", command=lambda: self.ochil(os.environ.get("SystemDrive", "C:") + "\\")
+                       ).pack(side="left", padx=4)
+        ttk.Button(self, text=tugma_matni, style="Asosiy.TButton", command=self.bajar).pack(side="left", padx=4)
+
+    def ochil(self, yol):
+        self.yol.set(yol)
+        self.bajar()
+
+    def tanla(self):
+        yol = filedialog.askdirectory(title="Papkani tanlang", initialdir=self.yol.get())
+        if yol:
+            self.ochil(os.path.normpath(yol))
+
+    def yuqoriga(self):
+        yol = os.path.abspath(self.yol.get())
+        yuqori = os.path.dirname(yol)
+        if yuqori and yuqori != yol:
+            self.ochil(yuqori)
+
+    def tekshir(self):
+        """To'g'ri papka yo'li yoki None."""
+        yol = os.path.abspath(os.path.expanduser(self.yol.get().strip().strip('"')))
+        if not os.path.isdir(yol):
+            messagebox.showwarning("Papka", "Bunday papka topilmadi.")
+            return None
+        self.yol.set(yol)
+        return yol
+
+
 class HajmSahifa(Sahifa):
     sarlavha = "Papkalar hajmi"
     izoh = "Diskda nima ko'p joy egallayotganini toping. Papkani ikki marta bosib ichiga kiring."
 
     def qur(self):
-        t = tugmalar_qatori(self, pady=(0, 8))
-        ttk.Button(t, text="⬆", width=3, command=self.yuqoriga).pack(side="left")
-        self.yol = tk.StringVar(value=str(Path.home()))
-        e = ttk.Entry(t, textvariable=self.yol)
-        e.pack(side="left", fill="x", expand=True, padx=6)
-        e.bind("<Return>", lambda ev: self.tahlil())
-        ttk.Button(t, text="Tanlash...", command=self.tanla).pack(side="left")
-        if WINDOWS:
-            ttk.Button(t, text="C:\\", command=lambda: self.ochil(os.environ.get("SystemDrive", "C:") + "\\")
-                       ).pack(side="left", padx=4)
-        ttk.Button(t, text="📊  Tahlil qilish", style="Asosiy.TButton", command=self.tahlil).pack(side="left", padx=4)
+        self.papka = PapkaYoli(self, "📊  Tahlil qilish", self.tahlil)
+        self.papka.pack(fill="x", pady=(0, 8))
 
         p = tugmalar_qatori(self, side="bottom", pady=(10, 0))
         ttk.Button(p, text="📂  Explorerda ochish", command=self.explorer).pack(side="left")
@@ -899,27 +1226,10 @@ class HajmSahifa(Sahifa):
         self.jadval.tv.bind("<Double-1>", self._ichiga)
         self.yozuvlar = {}
 
-    def ochil(self, yol):
-        self.yol.set(yol)
-        self.tahlil()
-
-    def tanla(self):
-        yol = filedialog.askdirectory(title="Tahlil qilinadigan papka", initialdir=self.yol.get())
-        if yol:
-            self.ochil(os.path.normpath(yol))
-
-    def yuqoriga(self):
-        yol = os.path.abspath(self.yol.get())
-        yuqori = os.path.dirname(yol)
-        if yuqori and yuqori != yol:
-            self.ochil(yuqori)
-
     def tahlil(self):
-        yol = os.path.abspath(os.path.expanduser(self.yol.get().strip().strip('"')))
-        if not os.path.isdir(yol):
-            messagebox.showwarning("Papka", "Bunday papka topilmadi.")
+        yol = self.papka.tekshir()
+        if not yol:
             return
-        self.yol.set(yol)
         toxtat = self.ilova.toxtat_signal
         self.ilova.fonda(lambda: skaner.papka_hajmlari(yol, toxtat=toxtat.is_set), self._keldi,
                          f"Hisoblanmoqda: {yol} ...", toxtatsa_boladi=True)
@@ -942,12 +1252,182 @@ class HajmSahifa(Sahifa):
         iid = self.jadval.tv.identify_row(e.y)
         x = self.yozuvlar.get(iid)
         if x and x["papka"]:
-            self.ochil(x["yol"])
+            self.papka.ochil(x["yol"])
 
     def explorer(self):
         tanlov = self.jadval.tanlangan()
         x = self.yozuvlar.get(tanlov[0]) if tanlov else None
-        papkani_ochish(x["yol"] if x and x["papka"] else self.yol.get())
+        papkani_ochish(x["yol"] if x and x["papka"] else self.papka.yol.get())
+
+
+# ---------------------------------------------------------------- Fayl turlari
+class TurlarSahifa(Sahifa):
+    sarlavha = "Fayl turlari tahlili"
+    izoh = "Papkadagi joyni nimalar egallayotganini ko'ring: videolar, rasmlar, arxivlar, dasturlar va boshqalar."
+    RANGLAR = ["#2563eb", "#16a34a", "#d97706", "#7c3aed", "#dc2626", "#0891b2", "#db2777", "#65a30d", "#6b7280"]
+
+    def qur(self):
+        self.papka = PapkaYoli(self, "🧩  Tahlil qilish", self.tahlil)
+        self.papka.pack(fill="x", pady=(0, 10))
+        self.jami = ttk.Label(self, text="", style="Natija.TLabel")
+        self.jami.pack(anchor="w", pady=(0, 8))
+        asosiy = ttk.Frame(self, style="Sahifa.TFrame")
+        asosiy.pack(fill="both", expand=True)
+        k = ttk.Frame(asosiy, style="Karta.TFrame", padding=12)
+        k.pack(side="left", fill="both", expand=True)
+        ttk.Label(k, text="Turlar bo'yicha", style="KartaNom.TLabel").pack(anchor="w")
+        self.kanvas = tk.Canvas(k, bg=RANG["karta"], highlightthickness=0, height=300)
+        self.kanvas.pack(fill="both", expand=True, pady=(6, 0))
+        self.kanvas.bind("<Configure>", lambda e: self._chiz())
+        ong = ttk.Frame(asosiy, style="Sahifa.TFrame")
+        ong.pack(side="left", fill="both", padx=(12, 0))
+        ttk.Label(ong, text="Eng katta kengaytmalar", style="Qalin.TLabel").pack(anchor="w", pady=(0, 4))
+        self.jadval = Jadval(ong, [("ext", "Kengaytma", 130, "w"), ("hajm", "Hajmi", 100, "e"),
+                                   ("soni", "Fayllar", 90, "e")], balandlik=14, tanlash="none")
+        self.jadval.pack(fill="both", expand=True)
+        self.malumot = None
+
+    def tahlil(self):
+        yol = self.papka.tekshir()
+        if not yol:
+            return
+        toxtat = self.ilova.toxtat_signal
+        self.ilova.fonda(lambda: asboblar.fayl_turlari(yol, toxtat=toxtat.is_set), self._keldi,
+                         f"Fayl turlari hisoblanmoqda: {yol} ...", toxtatsa_boladi=True)
+
+    def _keldi(self, m):
+        self.malumot = m
+        self.jami.configure(text=f"Jami: {ui.hajm(m['jami'])}, {ui.son(sum(t['soni'] for t in m['turlar']))} ta fayl")
+        self.jadval.tozala()
+        for ext, hajm, soni in m["kengaytmalar"]:
+            self.jadval.qosh(["." + ext if not ext.startswith("(") else ext, ui.hajm(hajm), ui.son(soni)],
+                             {"hajm": hajm, "soni": soni})
+        self._chiz()
+
+    def _chiz(self):
+        k = self.kanvas
+        k.delete("all")
+        if not self.malumot or not self.malumot["turlar"]:
+            k.create_text(20, 20, anchor="nw", text="Papkani tanlab «Tahlil qilish» tugmasini bosing.",
+                          fill=RANG["kul"], font=sh(10))
+            return
+        kenglik = max(300, k.winfo_width())
+        jami = self.malumot["jami"] or 1
+        eng = self.malumot["turlar"][0]["hajm"] or 1
+        nom_k, qator = px(120), px(34)
+        bar_k = kenglik - nom_k - px(190)
+        for i, t in enumerate(self.malumot["turlar"]):
+            y = 8 + i * qator
+            rang = self.RANGLAR[i % len(self.RANGLAR)]
+            k.create_text(0, y + qator / 2 - 4, anchor="w", text=t["tur"], fill=RANG["matn"], font=sh(10, "bold"))
+            k.create_rectangle(nom_k, y + 2, nom_k + bar_k, y + qator - 10, fill=RANG["chegara"], outline="")
+            k.create_rectangle(nom_k, y + 2, nom_k + max(3, bar_k * t["hajm"] / eng), y + qator - 10,
+                               fill=rang, outline="")
+            k.create_text(nom_k + bar_k + 10, y + qator / 2 - 4, anchor="w", fill=RANG["kul"], font=sh(9),
+                          text=f"{ui.hajm(t['hajm'])}  ({t['hajm'] * 100 / jami:.0f}%)")
+        k.configure(height=8 + len(self.malumot["turlar"]) * qator)
+
+
+# ----------------------------------------------------------------- Maydalagich
+class MaydalashSahifa(Sahifa):
+    sarlavha = "Fayl maydalagich"
+    izoh = ("Maxfiy fayllarni qayta tiklab BO'LMAYDIGAN qilib o'chiradi: fayl ustiga bir necha marta tasodifiy "
+            "ma'lumot yoziladi, nomi o'zgartiriladi va keyin o'chiriladi. Maxsus dasturlar ham uni tiklay olmaydi. "
+            "Diqqat: bu amalni ortga qaytarib bo'lmaydi!")
+    OTISHLAR = {"1 marta — tez": 1, "3 marta — tavsiya etiladi": 3, "7 marta — eng ishonchli": 7}
+
+    def qur(self):
+        t = tugmalar_qatori(self, pady=(0, 8))
+        ttk.Button(t, text="📄  Fayl qo'shish...", command=self.fayl_qosh).pack(side="left")
+        ttk.Button(t, text="📁  Papka qo'shish...", command=self.papka_qosh).pack(side="left", padx=6)
+        ttk.Button(t, text="Olib tashlash", command=self.olib_tashla).pack(side="left")
+        ttk.Button(t, text="Ro'yxatni tozalash", command=self.hammasini_ol).pack(side="left", padx=6)
+
+        p = tugmalar_qatori(self, side="bottom", pady=(10, 0))
+        ttk.Label(p, text="Ustidan yozish:", style="Sahifa.TLabel").pack(side="left")
+        self.otish = tk.StringVar(value=list(self.OTISHLAR)[1])
+        ttk.Combobox(p, textvariable=self.otish, values=list(self.OTISHLAR), state="readonly",
+                     width=26).pack(side="left", padx=6)
+        ttk.Button(p, text="🔥  Butunlay yo'q qilish", style="Xavfli.TButton",
+                   command=self.maydala).pack(side="right")
+        self.jami = ttk.Label(p, text="", style="Natija.TLabel")
+        self.jami.pack(side="right", padx=12)
+        ttk.Label(self, text="ℹ SSD disklarda texnik sabablarga ko'ra (TRIM, wear-levelling) 100% kafolat yo'q, "
+                             "lekin oddiy o'chirishdan ancha ishonchli.", style="Izoh.TLabel").pack(
+            side="bottom", anchor="w", pady=(6, 0))
+        self.jadval = Jadval(self, [("yol", "Fayl yoki papka", 640, "w"), ("turi", "Turi", 80, "w"),
+                                    ("hajm", "Hajmi", 110, "e")], balandlik=14)
+        self.jadval.pack(fill="both", expand=True)
+        self.yollar = {}
+        self._hisobla()
+
+    def _qosh(self, yollar):
+        rad = 0
+        mavjud = set(self.yollar.values())
+        for y in yollar:
+            y = os.path.normpath(y)
+            if y in mavjud:
+                continue
+            if tozalash.himoyalangan_mi(y):
+                rad += 1
+                continue
+            papka = os.path.isdir(y)
+            try:
+                if not papka:
+                    hajm = os.path.getsize(y)
+                elif tez.MAVJUD:
+                    hajm = tez.papka_hajmi(y, tozalash.himoya_royxati(), tozalash.RUXSAT_ILDIZLARI)[0]
+                else:
+                    hajm = sum(os.path.getsize(os.path.join(r, n)) for r, _, ns in os.walk(y) for n in ns)
+            except OSError:
+                hajm = 0
+            iid = self.jadval.qosh([y, "papka" if papka else "fayl", ui.hajm(hajm)], {"hajm": hajm})
+            self.yollar[iid] = y
+        if rad:
+            self.bildir("Himoya", f"{rad} ta tizim fayli yoki istisno ro'yxatga qo'shilmadi.", "ogoh")
+        self._hisobla()
+
+    def _hisobla(self):
+        jami = sum(self.jadval.xom.get(i, {}).get("hajm", 0) for i in self.yollar)
+        self.jami.configure(text=f"{len(self.yollar)} ta element, {ui.hajm(jami)}" if self.yollar else "")
+
+    def fayl_qosh(self):
+        self._qosh(filedialog.askopenfilenames(title="Maydalanadigan fayllar"))
+
+    def papka_qosh(self):
+        yol = filedialog.askdirectory(title="Maydalanadigan papka")
+        if yol:
+            self._qosh([yol])
+
+    def olib_tashla(self):
+        for iid in self.jadval.tanlangan():
+            self.jadval.tv.delete(iid)
+            self.yollar.pop(iid, None)
+        self._hisobla()
+
+    def hammasini_ol(self):
+        self.jadval.tozala()
+        self.yollar.clear()
+        self._hisobla()
+
+    def maydala(self):
+        if not self.yollar:
+            self.bildir("Maydalagich", "Avval fayl yoki papka qo'shing.")
+            return
+        yollar = list(self.yollar.values())
+        if not messagebox.askyesno("Butunlay yo'q qilish",
+                                   f"{len(yollar)} ta element QAYTA TIKLAB BO'LMAYDIGAN qilib o'chiriladi.\n"
+                                   "Karantinga ham tushmaydi!\n\nIshonchingiz komilmi?", icon="warning"):
+            return
+        otish = self.OTISHLAR[self.otish.get()]
+        fx = self.ilova.fon_xabar
+
+        def tugadi(n):
+            self.hammasini_ol()
+            self.bildir("Maydalash tugadi", tozalash_natija_matni(n, "butunlay"), natija_darajasi(n))
+
+        self.ilova.fonda(lambda: asboblar.maydalash(yollar, otish, progress=lambda i, j: fx(
+            f"Maydalanmoqda: {ui.son(i)} / {ui.son(j)} ta fayl...")), tugadi, "Maydalanmoqda...")
 
 
 # ----------------------------------------------------------------- Avtozagruzka
@@ -987,10 +1467,10 @@ class AvtoSahifa(Sahifa):
     def almashtir(self):
         tanlov = self.jadval.tanlangan()
         if not tanlov:
-            messagebox.showinfo("Avtozagruzka", "Avval ro'yxatdan dasturni tanlang.")
+            self.bildir("Avtozagruzka", "Avval ro'yxatdan dasturni tanlang.")
             return
         if not avtozagruzka.ozgartirish_mumkinmi():
-            messagebox.showinfo("Avtozagruzka", "Bu tizimda ro'yxat faqat ko'rish uchun.")
+            self.bildir("Avtozagruzka", "Bu tizimda ro'yxat faqat ko'rish uchun.")
             return
         e = self.elementlar[tanlov[0]]
         yangi = not e["yoqilgan"]
@@ -998,8 +1478,397 @@ class AvtoSahifa(Sahifa):
         if not messagebox.askyesno("Avtozagruzka", f"«{e['nom']}» avtozagruzkada {amal}?"):
             return
         ok, xabar = avtozagruzka.holatini_ozgartir(e, yangi)
-        (messagebox.showinfo if ok else messagebox.showerror)("Avtozagruzka", xabar)
+        self.bildir("Avtozagruzka", xabar, "ok" if ok else "xavf")
         self.yangila()
+
+
+# ------------------------------------------------------------ O'rnatilgan dasturlar
+class DasturlarSahifa(Sahifa):
+    sarlavha = "O'rnatilgan dasturlar"
+    izoh = ("Kompyuterdagi barcha dasturlar, hajmi va o'rnatilgan sanasi bilan. Ishlatmaydigan dasturlarni "
+            "o'chirib, disk va RAMni bo'shating. O'chirish dasturning o'z o'chirish oynasi orqali bajariladi.")
+
+    def qur(self):
+        t = tugmalar_qatori(self, pady=(0, 8))
+        ttk.Label(t, text="Qidirish:", style="Sahifa.TLabel").pack(side="left")
+        self.qidiruv = tk.StringVar()
+        self.qidiruv.trace_add("write", lambda *a: self._toldir())
+        ttk.Entry(t, textvariable=self.qidiruv, width=30).pack(side="left", padx=6)
+        ttk.Button(t, text="↻  Yangilash", command=self.yangila).pack(side="left", padx=4)
+        self.soni = ttk.Label(t, text="", style="Izoh.TLabel")
+        self.soni.pack(side="right")
+
+        p = tugmalar_qatori(self, side="bottom", pady=(10, 0))
+        ttk.Button(p, text="🗑  Tanlangan dasturni o'chirish", style="Asosiy.TButton",
+                   command=self.ochir).pack(side="left")
+        ttk.Button(p, text="📂  Joylashuvini ochish", command=self.joyi).pack(side="left", padx=8)
+        if WINDOWS:
+            ttk.Button(p, text="⚙  Windows «Ilovalar» sozlamasi",
+                       command=lambda: os.startfile("ms-settings:appsfeatures")).pack(side="left")
+        self.jadval = Jadval(self, [("nom", "Dastur", 330, "w"), ("versiya", "Versiya", 120, "w"),
+                                    ("nashriyot", "Nashriyot", 220, "w"), ("sana", "O'rnatilgan", 110, "w"),
+                                    ("hajm", "Hajmi", 100, "e")], balandlik=18, tanlash="browse")
+        self.jadval.pack(fill="both", expand=True)
+        self.jadval.tv.bind("<Double-1>", lambda e: self.joyi())
+        self.royxat = []
+        self.dasturlar = {}
+
+    def birinchi_marta(self):
+        self.yangila(navbatga=True)
+
+    def yangila(self, navbatga=False):
+        self.ilova.fonda(asboblar.ornatilgan_dasturlar, self._keldi, "Dasturlar ro'yxati o'qilmoqda...",
+                         navbatga=navbatga)
+
+    def _keldi(self, royxat):
+        self.royxat = royxat
+        self._toldir()
+
+    def _toldir(self):
+        matn = self.qidiruv.get().strip().lower()
+        self.jadval.tozala()
+        self.dasturlar.clear()
+        n = 0
+        for d in self.royxat:
+            if matn and matn not in d["nom"].lower() and matn not in d["nashriyot"].lower():
+                continue
+            n += 1
+            iid = self.jadval.qosh([d["nom"], d["versiya"], d["nashriyot"], d["sana"],
+                                    ui.hajm(d["hajm"]) if d["hajm"] else "—"],
+                                   {"hajm": d["hajm"], "sana": d["sana"]})
+            self.dasturlar[iid] = d
+        jami = sum(d["hajm"] for d in self.royxat)
+        self.soni.configure(text=f"{n} / {len(self.royxat)} ta dastur  •  ma'lum hajm: {ui.hajm(jami)}")
+
+    def _tanlangan(self):
+        tanlov = self.jadval.tanlangan()
+        if not tanlov:
+            self.bildir("Dasturlar", "Avval ro'yxatdan dasturni tanlang.")
+            return None
+        return self.dasturlar[tanlov[0]]
+
+    def ochir(self):
+        d = self._tanlangan()
+        if d and messagebox.askyesno("Dasturni o'chirish", f"«{d['nom']}» o'chirilsinmi?\n\n"
+                                     "Dasturning o'z o'chirish oynasi ochiladi."):
+            ok, xabar = asboblar.dasturni_ochir(d)
+            self.bildir("Dasturni o'chirish", xabar + ("\nTugagach «Yangilash»ni bosing." if ok else ""),
+                        "ok" if ok else "xavf")
+
+    def joyi(self):
+        d = self._tanlangan()
+        if d:
+            if d["joy"] and os.path.isdir(d["joy"]):
+                papkani_ochish(d["joy"])
+            else:
+                self.bildir("Dasturlar", "Bu dastur o'rnatilgan papkani ko'rsatmagan.")
+
+
+# ----------------------------------------------------------------- Jarayonlar va boshqa
+class DiskSahifa(Sahifa):
+    sarlavha = "Disk salomatligi"
+    izoh = ("Qattiq disklar va SSD holati (SMART), harorati va eskirish darajasi. Disk «Ogohlantirish» yoki "
+            "«Nosoz» holatda bo'lsa — muhim fayllaringizdan zudlik bilan zaxira nusxa oling!")
+
+    def qur(self):
+        t = tugmalar_qatori(self, pady=(0, 8))
+        ttk.Button(t, text="↻  Tekshirish", style="Asosiy.TButton", command=self.yangila).pack(side="left")
+        if WINDOWS:
+            ttk.Button(t, text="🧽  Windows disk tozalash (cleanmgr)",
+                       command=lambda: subprocess.Popen(["cleanmgr.exe"])).pack(side="left", padx=8)
+        self.xulosa = ttk.Label(self, text="", style="Xulosa.TLabel")
+        self.xulosa.pack(anchor="w", pady=(4, 8))
+        ttk.Label(self, text="Fizik disklar", style="Bolim.TLabel").pack(anchor="w", pady=(0, 6))
+        self.disklar = Jadval(self, [("nom", "Disk", 300, "w"), ("turi", "Turi", 70, "center"),
+                                     ("ulanish", "Ulanish", 80, "center"), ("hajm", "Hajmi", 100, "e"),
+                                     ("holat", "Holati", 120, "w"), ("harorat", "Harorat", 80, "e"),
+                                     ("eskirish", "Eskirish", 80, "e"), ("soat", "Ishlagan", 100, "e")],
+                              balandlik=4, tanlash="none")
+        self.disklar.pack(fill="x")
+        if WINDOWS and not admin_mi():
+            ttk.Label(self, text="ℹ Harorat, eskirish va ishlagan soat ko'pincha faqat Administrator rejimida "
+                                 "ko'rinadi.", style="Izoh.TLabel").pack(anchor="w", pady=(4, 0))
+        ttk.Label(self, text="Bo'limlar (mantiqiy disklar)", style="Bolim.TLabel").pack(anchor="w", pady=(16, 6))
+        self.bolimlar = Jadval(self, [("disk", "Disk", 120, "w"), ("fs", "Fayl tizimi", 90, "w"),
+                                      ("jami", "Jami", 100, "e"), ("band", "Band", 100, "e"),
+                                      ("bosh", "Bo'sh", 100, "e"), ("ulush", "To'lganlik", 300, "w")],
+                               balandlik=6, tanlash="none")
+        self.bolimlar.pack(fill="both", expand=True)
+
+    def birinchi_marta(self):
+        self.yangila(navbatga=True)
+
+    def yangila(self, navbatga=False):
+        def ish():
+            return asboblar.disk_salomatligi(), (monitor._disklar() if monitor.psutil else [])
+
+        self.ilova.fonda(ish, self._keldi, "Disklar tekshirilmoqda...", navbatga=navbatga)
+
+    def _keldi(self, natija):
+        disklar, bolimlar = natija
+        self.disklar.tozala()
+        teglar = {"ok": "yashil", "ogoh": "sariq", "xavf": "qizil"}
+        for d in disklar:
+            self.disklar.qosh([d["nom"], d["turi"], d["ulanish"], ui.hajm(d["hajm"]), d["holat"],
+                               f"{d['harorat']}°C" if d["harorat"] else "—",
+                               f"{d['eskirish']}%" if d["eskirish"] is not None else "—",
+                               f"{ui.son(d['soat'])} soat" if d["soat"] else "—"],
+                              {"hajm": d["hajm"]}, tags=(teglar.get(d["daraja"], "kul"),))
+        yomon = [d for d in disklar if d["daraja"] in ("ogoh", "xavf")]
+        if not disklar:
+            self.xulosa.configure(text="Disk ma'lumotini olib bo'lmadi (faqat Windows 8+ da ishlaydi).")
+        elif yomon:
+            self.xulosa.configure(text=f"⚠ {len(yomon)} ta diskda muammo bor — fayllaringizni zaxiralang!")
+        else:
+            self.xulosa.configure(text=f"✔ Barcha {len(disklar)} ta disk sog'lom.")
+        self.bolimlar.tozala()
+        for mount, fs, u in bolimlar:
+            ulush = "█" * int(round(u.percent / 5)) + "░" * (20 - int(round(u.percent / 5))) + f"  {u.percent:.0f}%"
+            self.bolimlar.qosh([mount, fs, ui.hajm(u.total), ui.hajm(u.used), ui.hajm(u.free), ulush],
+                               {"jami": u.total, "band": u.used, "bosh": u.free, "ulush": u.percent},
+                               tags=("qizil",) if u.percent >= 90 else ("sariq",) if u.percent >= 80 else ())
+
+
+class InternetSahifa(Sahifa):
+    sarlavha = "Internet va tarmoq"
+    izoh = ("Internet tezligi, mashhur saytlargacha kechikish (ping), DNS keshini tozalash va IP manzillar. "
+            "Tarmoqqa faqat siz tugmani bosganingizda murojaat qilinadi.")
+
+    def qur(self):
+        kartalar = ttk.Frame(self, style="Sahifa.TFrame")
+        kartalar.pack(fill="x")
+        for i in range(3):
+            kartalar.columnconfigure(i, weight=1, uniform="k")
+
+        k1 = ttk.Frame(kartalar, style="Karta.TFrame", padding=16)
+        k1.grid(row=0, column=0, sticky="nsew")
+        ttk.Label(k1, text="Yuklab olish tezligi", style="KartaNom.TLabel").pack(anchor="w")
+        self.tezlik = ttk.Label(k1, text="— Mbit/s", style="KartaQiymat.TLabel")
+        self.tezlik.pack(anchor="w", pady=(2, 2))
+        self.tezlik_izoh = ttk.Label(k1, text="Cloudflare serveri orqali o'lchanadi", style="KartaTafsil.TLabel",
+                                     wraplength=px(240), justify="left")
+        self.tezlik_izoh.pack(anchor="w")
+        ttk.Button(k1, text="▶  Tezlikni o'lchash", style="Asosiy.TButton",
+                   command=self.tezlik_olch).pack(anchor="w", pady=(10, 0))
+
+        k2 = ttk.Frame(kartalar, style="Karta.TFrame", padding=16)
+        k2.grid(row=0, column=1, sticky="nsew", padx=12)
+        ttk.Label(k2, text="IP manzillar", style="KartaNom.TLabel").pack(anchor="w")
+        self.ip = ttk.Label(k2, text="", style="Karta.TLabel", justify="left", wraplength=px(250))
+        self.ip.pack(anchor="w", pady=(4, 0))
+        ttk.Button(k2, text="🌍  Tashqi IPni aniqlash", style="Kichik.TButton",
+                   command=self.tashqi_ip).pack(anchor="w", pady=(10, 0))
+
+        k3 = ttk.Frame(kartalar, style="Karta.TFrame", padding=16)
+        k3.grid(row=0, column=2, sticky="nsew")
+        ttk.Label(k3, text="DNS keshi", style="KartaNom.TLabel").pack(anchor="w")
+        ttk.Label(k3, text="Ba'zi saytlar ochilmay qolsa yoki eski manzilga ketsa — DNS keshini tozalang.",
+                  style="KartaTafsil.TLabel", justify="left", wraplength=px(230)).pack(anchor="w", pady=(4, 0))
+        ttk.Button(k3, text="🧹  DNS keshini tozalash", style="Kichik.TButton",
+                   command=self.dns).pack(anchor="w", pady=(10, 0))
+
+        t = tugmalar_qatori(self, pady=(18, 6))
+        ttk.Label(t, text="Saytlargacha kechikish (ping)", style="Bolim.TLabel").pack(side="left")
+        ttk.Button(t, text="▶  Tekshirish", command=self.ping).pack(side="left", padx=12)
+        self.ping_xulosa = ttk.Label(t, text="", style="Natija.TLabel")
+        self.ping_xulosa.pack(side="left")
+        self.jadval = Jadval(self, [("nom", "Sayt", 160, "w"), ("xost", "Manzil", 240, "w"),
+                                    ("dns", "DNS", 90, "e"), ("ping", "Ping", 90, "e"),
+                                    ("baho", "Baho", 160, "w")], balandlik=6, tanlash="none")
+        self.jadval.pack(fill="both", expand=True)
+        self._ip_yoz(None)
+
+    def birinchi_marta(self):
+        self.ilova.fonda(lambda: tarmoq.ip_malumoti(tashqi=False), self._ip_yoz, "Tarmoq ma'lumoti o'qilmoqda...",
+                         navbatga=True)
+
+    def _ip_yoz(self, m):
+        if not m:
+            self.ip.configure(text="...")
+            return
+        lokal = "\n".join(m["lokal"][:4]) or "—"
+        matn = f"Kompyuter: {m['kompyuter']}\nLokal:\n{lokal}"
+        if m.get("tashqi"):
+            matn += f"\nTashqi: {m['tashqi']}"
+        self.ip.configure(text=matn)
+
+    def tashqi_ip(self):
+        def tugadi(m):
+            self._ip_yoz(m)
+            if not m["tashqi"]:
+                self.bildir("Tashqi IP", "Aniqlab bo'lmadi — internet ulanishini tekshiring.", "ogoh")
+
+        self.ilova.fonda(tarmoq.ip_malumoti, tugadi, "Tashqi IP aniqlanmoqda...")
+
+    def tezlik_olch(self):
+        def tugadi(n):
+            if "xato" in n:
+                self.tezlik.configure(text="— Mbit/s")
+                self.tezlik_izoh.configure(text=n["xato"])
+                self.bildir("Internet tezligi", n["xato"], "xavf")
+                return
+            baho = "a'lo" if n["mbit"] >= 100 else "yaxshi" if n["mbit"] >= 25 else "o'rtacha" if n["mbit"] >= 8 else "sekin"
+            self.tezlik.configure(text=f"{n['mbit']:.1f} Mbit/s")
+            self.tezlik_izoh.configure(text=f"{ui.hajm(n['bayt'])} — {n['soniya']:.1f} s  •  {baho}  "
+                                            f"(≈ {n['mbit'] / 8:.1f} MB/s)")
+
+        self.ilova.fonda(tarmoq.yuklash_tezligi, tugadi, "Internet tezligi o'lchanmoqda (~25 MB yuklanadi)...")
+
+    def ping(self):
+        def tugadi(natija):
+            self.jadval.tozala()
+            pinglar = []
+            for x in natija:
+                b = tarmoq.baho(x["ping_ms"])
+                if x["ping_ms"] is not None:
+                    pinglar.append(x["ping_ms"])
+                teg = "qizil" if x["ping_ms"] is None or b == "sekin" else "sariq" if b == "o'rtacha" else "yashil"
+                self.jadval.qosh([x["nom"], x["xost"], f"{x['dns_ms']:.0f} ms" if x["dns_ms"] is not None else "—",
+                                  f"{x['ping_ms']:.0f} ms" if x["ping_ms"] is not None else "—", b],
+                                 {"dns": x["dns_ms"] or 0, "ping": x["ping_ms"] or 1e9}, tags=(teg,))
+            if pinglar:
+                o = sum(pinglar) / len(pinglar)
+                self.ping_xulosa.configure(text=f"O'rtacha {o:.0f} ms — {tarmoq.baho(o)}",
+                                           foreground=RANG["yashil"] if o < 100 else RANG["sariq"])
+            else:
+                self.ping_xulosa.configure(text="✖ Internetga ulanish yo'q.", foreground=RANG["qizil"])
+
+        self.ilova.fonda(tarmoq.internet_testi, tugadi, "Saytlargacha kechikish o'lchanmoqda...")
+
+    def dns(self):
+        self.ilova.fonda(tarmoq.dns_tozala, lambda r: self.bildir("DNS keshi", r[1], "ok" if r[0] else "xavf"),
+                         "DNS keshi tozalanmoqda...")
+
+
+class QuvvatSahifa(Sahifa):
+    sarlavha = "Quvvat rejimi"
+    izoh = ("Windows quvvat rejimi protsessor tezligiga bevosita ta'sir qiladi. «Yuqori unumdorlik» — o'yinlar "
+            "va og'ir dasturlar uchun; «Quvvatni tejash» — batareyani uzoqroq ishlatish uchun.")
+
+    def qur(self):
+        k = ttk.Frame(self, style="Karta.TFrame", padding=16)
+        k.pack(fill="x")
+        ttk.Label(k, text="Batareya", style="KartaNom.TLabel").pack(anchor="w")
+        self.batareya = ttk.Label(k, text="—", style="Karta.TLabel")
+        self.batareya.pack(anchor="w", pady=(4, 0))
+
+        t = tugmalar_qatori(self, pady=(16, 8))
+        ttk.Button(t, text="✔  Tanlanganni yoqish", style="Asosiy.TButton", command=self.yoq).pack(side="left")
+        ttk.Button(t, text="⚡  Yuqori unumdorlik", command=lambda: self._tanla(asboblar.YUQORI_UNUMDORLIK)
+                   ).pack(side="left", padx=8)
+        ttk.Button(t, text="↻  Yangilash", command=self.yangila).pack(side="left")
+        self.jadval = Jadval(self, [("nom", "Quvvat rejimi", 360, "w"), ("holat", "Holati", 140, "w"),
+                                    ("guid", "GUID", 320, "w")], balandlik=8, tanlash="browse")
+        self.jadval.pack(fill="both", expand=True)
+        self.jadval.tv.bind("<Double-1>", lambda e: self.yoq())
+        self.rejimlar = {}
+
+    def birinchi_marta(self):
+        self.yangila(navbatga=True)
+
+    def tik(self):
+        try:
+            b = monitor.psutil.sensors_battery() if monitor.psutil else None
+        except Exception:  # noqa: BLE001
+            b = None
+        if not b:
+            self.batareya.configure(text="Batareya yo'q (stol kompyuteri) yoki ma'lumot olinmadi.")
+            return
+        holat = "quvvatlanmoqda 🔌" if b.power_plugged else "batareyadan ishlamoqda 🔋"
+        qoldi = ""
+        if not b.power_plugged and b.secsleft and b.secsleft > 0:
+            qoldi = f"  •  taxminan {ui.davomiylik(b.secsleft)} yetadi"
+        self.batareya.configure(text=f"{b.percent:.0f}% — {holat}{qoldi}")
+
+    def yangila(self, navbatga=False):
+        self.tik()
+        self.ilova.fonda(asboblar.quvvat_rejimlari, self._keldi, "Quvvat rejimlari o'qilmoqda...",
+                         navbatga=navbatga)
+
+    def _keldi(self, royxat):
+        self.jadval.tozala()
+        self.rejimlar.clear()
+        for r in royxat:
+            iid = self.jadval.qosh([r["nom"], "✔ faol" if r["faol"] else "", r["guid"]],
+                                   tags=("yashil", "qalin") if r["faol"] else ())
+            self.rejimlar[iid] = r
+        if not royxat:
+            self.bildir("Quvvat rejimi", "Quvvat rejimlarini o'qib bo'lmadi.", "ogoh")
+
+    def yoq(self):
+        tanlov = self.jadval.tanlangan()
+        if not tanlov:
+            self.bildir("Quvvat rejimi", "Avval ro'yxatdan rejimni tanlang.")
+            return
+        self._tanla(self.rejimlar[tanlov[0]]["guid"])
+
+    def _tanla(self, guid):
+        def tugadi(r):
+            self.bildir("Quvvat rejimi", r[1], "ok" if r[0] else "xavf")
+            self.yangila()
+
+        self.ilova.fonda(lambda: asboblar.quvvat_rejimini_tanla(guid), tugadi, "Quvvat rejimi o'zgartirilmoqda...")
+
+
+class TiklashSahifa(Sahifa):
+    sarlavha = "Tizimni tiklash nuqtasi"
+    izoh = ("Katta o'zgarishlardan (dastur o'rnatish, drayver yangilash, chuqur tozalash) oldin tiklash nuqtasi "
+            "yarating. Biror narsa buzilsa, Windowsni shu holatga qaytarish mumkin — shaxsiy fayllaringiz "
+            "o'zgarmaydi.")
+
+    def qur(self):
+        k = ttk.Frame(self, style="Karta.TFrame", padding=18)
+        k.pack(fill="x")
+        ttk.Label(k, text="Yangi tiklash nuqtasi", style="KartaNom.TLabel").pack(anchor="w")
+        q = ttk.Frame(k, style="KartaIchi.TFrame")
+        q.pack(fill="x", pady=(8, 0))
+        ttk.Label(q, text="Tavsif:", style="Karta.TLabel").pack(side="left")
+        self.tavsif = tk.StringVar(value=f"Kompyuter Tozalagich {time.strftime('%Y-%m-%d')}")
+        ttk.Entry(q, textvariable=self.tavsif, width=44).pack(side="left", padx=8)
+        ttk.Button(q, text="➕  Yaratish", style="Asosiy.TButton", command=self.yarat).pack(side="left")
+        ttk.Button(q, text="↩  Tizimni tiklash oynasi", command=self.ochish).pack(side="left", padx=8)
+        if WINDOWS and not admin_mi():
+            a = ttk.Frame(k, style="KartaIchi.TFrame")
+            a.pack(anchor="w", pady=(10, 0))
+            ttk.Label(a, text="⚠ Tiklash nuqtasi yaratish va ro'yxatni ko'rish uchun Administrator kerak.",
+                      style="KartaOgoh.TLabel").pack(side="left")
+            ttk.Button(a, text="🛡  Administrator sifatida qayta ochish", style="Kichik.TButton",
+                       command=self.ilova.admin_qilib_och).pack(side="left", padx=8)
+        ttk.Label(k, text="Windows 24 soat ichida faqat bitta tiklash nuqtasi yaratishga ruxsat beradi.",
+                  style="KartaTafsil.TLabel").pack(anchor="w", pady=(8, 0))
+
+        ttk.Label(self, text="Mavjud tiklash nuqtalari", style="Bolim.TLabel").pack(anchor="w", pady=(16, 6))
+        self.jadval = Jadval(self, [("sana", "Sana", 160, "w"), ("tavsif", "Tavsif", 520, "w"),
+                                    ("raqam", "№", 70, "e")], balandlik=10, tanlash="none")
+        self.jadval.pack(fill="both", expand=True)
+
+    def birinchi_marta(self):
+        if admin_mi():
+            self.yangila()
+
+    def yangila(self):
+        def tugadi(royxat):
+            self.jadval.tozala()
+            for n in reversed(royxat):
+                self.jadval.qosh([n["sana"], n["tavsif"], n["raqam"]])
+
+        self.ilova.fonda(asboblar.tiklash_nuqtalari, tugadi, "Tiklash nuqtalari o'qilmoqda...", navbatga=True)
+
+    def yarat(self):
+        tavsif = self.tavsif.get().strip()
+
+        def tugadi(r):
+            self.bildir("Tiklash nuqtasi", r[1], "ok" if r[0] else "xavf")
+            if r[0]:
+                self.yangila()
+
+        self.ilova.fonda(lambda: asboblar.tiklash_nuqtasi_yarat(tavsif), tugadi,
+                         "Tiklash nuqtasi yaratilmoqda (1–2 daqiqa)...")
+
+    def ochish(self):
+        ok, xabar = asboblar.tizim_tiklashni_och()
+        if not ok:
+            self.bildir("Tizimni tiklash", xabar, "xavf")
 
 
 # --------------------------------------------------------------------- Karantin
@@ -1049,7 +1918,7 @@ class KarantinSahifa(Sahifa):
     def _tanlangan(self):
         tanlov = self.jadval.tanlangan()
         if not tanlov:
-            messagebox.showinfo("Karantin", "Avval ro'yxatdan to'plamni tanlang.")
+            self.bildir("Karantin", "Avval ro'yxatdan to'plamni tanlang.")
             return None
         return self.toplamlar[tanlov[0]]
 
@@ -1067,7 +1936,7 @@ class KarantinSahifa(Sahifa):
                 matn = f"{ui.son(soni)} ta fayl asl joyiga qaytarildi ({ui.hajm(hajm)})."
                 for sabab, k in xatolar.most_common(3):
                     matn += f"\n{k} ta faylni tiklab bo'lmadi — {sabab}"
-                messagebox.showinfo("Karantin", matn)
+                self.bildir("Karantin", matn, "ogoh" if xatolar else "ok")
             self.yangila()
 
         self.ilova.fonda(lambda: tozalash.toplamni_tikla(t), tugadi, "Qayta tiklanmoqda...")
@@ -1081,7 +1950,7 @@ class KarantinSahifa(Sahifa):
     def boshat(self):
         toplamlar = list(self.toplamlar.values())
         if not toplamlar:
-            messagebox.showinfo("Karantin", "Karantin bo'sh.")
+            self.bildir("Karantin", "Karantin bo'sh.")
             return
         hajm = sum(t["hajm"] for t in toplamlar)
         if messagebox.askyesno("Karantin", f"Karantindagi hamma narsa ({ui.hajm(hajm)}) butunlay o'chiriladi. "
@@ -1090,8 +1959,8 @@ class KarantinSahifa(Sahifa):
                 for t in toplamlar:
                     tozalash.toplamni_ochir(t)
 
-            self.ilova.fonda(ish, lambda _: (self.yangila(), messagebox.showinfo(
-                "Karantin", f"Karantin bo'shatildi — {ui.hajm(hajm)} joy ochildi.")), "Karantin bo'shatilmoqda...")
+            self.ilova.fonda(ish, lambda _: (self.yangila(), self.bildir(
+                "Karantin", f"Karantin bo'shatildi — {ui.hajm(hajm)} joy ochildi.", "ok")), "Karantin bo'shatilmoqda...")
 
     def papka(self):
         tanlov = self.jadval.tanlangan()
@@ -1099,7 +1968,7 @@ class KarantinSahifa(Sahifa):
         if os.path.isdir(str(yol)):
             papkani_ochish(str(yol))
         else:
-            messagebox.showinfo("Karantin", "Karantin papkasi hali yaratilmagan.")
+            self.bildir("Karantin", "Karantin papkasi hali yaratilmagan.")
 
 
 # -------------------------------------------------------------- Tizim ma'lumoti
@@ -1112,9 +1981,7 @@ class MalumotSahifa(Sahifa):
         ttk.Button(t, text="↻  Yangilash", command=self.yangila).pack(side="left")
         ttk.Button(t, text="📋  Nusxa olish", command=self.nusxa).pack(side="left", padx=6)
         ttk.Button(t, text="💾  Faylga saqlash", command=self.saqla).pack(side="left")
-        self.matn = tk.Text(self, wrap="none", relief="flat", font=(MONO, 10), bg=RANG["karta"],
-                            fg=RANG["matn"], padx=14, pady=12, highlightthickness=1,
-                            highlightbackground=RANG["chegara"])
+        self.matn = matn_maydoni(self, wrap="none", font=(MONO, max(8, px(10))))
         self.matn.pack(fill="both", expand=True)
 
     def birinchi_marta(self):
@@ -1142,7 +2009,7 @@ class MalumotSahifa(Sahifa):
     def nusxa(self):
         self.clipboard_clear()
         self.clipboard_append(self.matn.get("1.0", "end"))
-        self.ilova.holat("Ma'lumot nusxalandi.")
+        self.bildir("Nusxa olindi", "Kompyuter haqidagi ma'lumot buferga nusxalandi.", "ok")
 
     def saqla(self):
         yol = filedialog.asksaveasfilename(title="Saqlash", defaultextension=".txt",
@@ -1151,7 +2018,7 @@ class MalumotSahifa(Sahifa):
             try:
                 with open(yol, "w", encoding="utf-8") as f:
                     f.write(self.matn.get("1.0", "end"))
-                self.ilova.holat(f"Saqlandi: {yol}")
+                self.bildir("Saqlandi", yol, "ok")
             except OSError as e:
                 messagebox.showerror("Xato", str(e))
 
@@ -1159,104 +2026,309 @@ class MalumotSahifa(Sahifa):
 # ------------------------------------------------------------------- Sozlamalar
 class SozlamalarSahifa(Sahifa):
     sarlavha = "Sozlamalar"
-    izoh = "Sozlamalar konsol va Windows versiyalari uchun umumiy."
+    izoh = "Ko'rinish, avtomatlashtirish, tozalash qoidalari va ogohlantirishlar. Konsol versiyasi bilan umumiy."
     MAYDONLAR = [("eski_kun", "Eski fayl chegarasi", "kun", 1),
                  ("katta_mb", "Katta fayl chegarasi", "MB", 1),
                  ("dublikat_min_kb", "Dublikat qidirishda minimal hajm", "KB", 0),
-                 ("karantin_kun", "Karantinda saqlash muddati (eslatma)", "kun", 1)]
+                 ("karantin_kun", "Karantinda saqlash muddati", "kun", 1)]
+    USULLAR = {"aqlli": "Aqlli — xavfsizlari o'chiriladi, qolgani karantinga", "karantin": "Doim karantinga",
+               "butunlay": "Doim butunlay o'chirish"}
+    DAVRLAR = {"yoq": "O'chirilgan", "kunlik": "Har kuni", "haftalik": "Har hafta"}
 
     def qur(self):
-        k = ttk.Frame(self, style="Karta.TFrame", padding=18)
-        k.pack(fill="x")
+        ay = Aylanuvchi(self, RANG["fon"])
+        ay.pack(fill="both", expand=True)
+        ich = ttk.Frame(ay.ichki, style="Sahifa.TFrame", padding=(0, 0, 14, 10))
+        ich.pack(fill="both", expand=True)
         self.qiymatlar = {}
-        for i, (kalit, nom, birlik, _) in enumerate(self.MAYDONLAR):
+
+        def karta(nom):
+            ttk.Label(ich, text=nom, style="Bolim.TLabel").pack(anchor="w", pady=(10, 6))
+            k = ttk.Frame(ich, style="Karta.TFrame", padding=16)
+            k.pack(fill="x")
+            return k
+
+        # 1) Ko'rinish
+        k = karta("🎨  Ko'rinish")
+        ttk.Label(k, text="Mavzu", style="Karta.TLabel").grid(row=0, column=0, sticky="w", pady=6)
+        self.mavzu = tk.StringVar(value=SOZLAMA["mavzu"])
+        q = ttk.Frame(k, style="KartaIchi.TFrame")
+        q.grid(row=0, column=1, sticky="w", padx=12)
+        for qiymat, nom in (("yorug", "☀  Yorug'"), ("qorongi", "🌙  Qorong'i")):
+            ttk.Radiobutton(q, text=nom, value=qiymat, variable=self.mavzu, style="Karta.TRadiobutton",
+                            command=self._korinish).pack(side="left", padx=(0, 14))
+        ttk.Label(k, text="Asosiy rang", style="Karta.TLabel").grid(row=1, column=0, sticky="w", pady=6)
+        q = ttk.Frame(k, style="KartaIchi.TFrame")
+        q.grid(row=1, column=1, sticky="w", padx=12)
+        for kalit, (rang, _, nom) in URGU_RANGLARI.items():
+            tanlangan = SOZLAMA["asosiy_rang"] == kalit
+            f = tk.Frame(q, bg=rang, width=px(28), height=px(28), cursor="hand2", highlightthickness=3,
+                         highlightbackground=RANG["matn"] if tanlangan else RANG["karta"])
+            f.pack(side="left", padx=(0, 8))
+            f.bind("<Button-1>", lambda e, kl=kalit: self._rang(kl))
+        ttk.Label(k, text="Shrift o'lchami", style="Karta.TLabel").grid(row=2, column=0, sticky="w", pady=6)
+        self.shrift = tk.StringVar(value=f"{SOZLAMA['shrift']}%")
+        cb = ttk.Combobox(k, textvariable=self.shrift, values=[f"{x}%" for x in range(80, 141, 10)],
+                          state="readonly", width=8)
+        cb.grid(row=2, column=1, sticky="w", padx=12)
+        cb.bind("<<ComboboxSelected>>", lambda e: self._korinish())
+
+        # 2) Avtomatlashtirish
+        k = karta("⚙  Ishga tushirish va avtomatlashtirish")
+        self.win = tk.BooleanVar(value=rejalashtirish.windows_bilan_bormi())
+        ttk.Checkbutton(k, text="Windows bilan birga ishga tushirish (kichraytirilgan holda)", variable=self.win,
+                        style="Karta.TCheckbutton", command=self._windows_bilan).pack(anchor="w")
+        q = ttk.Frame(k, style="KartaIchi.TFrame")
+        q.pack(anchor="w", pady=(12, 0))
+        ttk.Label(q, text="Avtomatik tozalash:", style="Karta.TLabel").pack(side="left")
+        self.davr = tk.StringVar(value=self.DAVRLAR[SOZLAMA["jadval"]])
+        cb = ttk.Combobox(q, textvariable=self.davr, values=list(self.DAVRLAR.values()), state="readonly", width=12)
+        cb.pack(side="left", padx=6)
+        ttk.Label(q, text="kuni:", style="Karta.TLabel").pack(side="left", padx=(6, 0))
+        self.kun = tk.StringVar(value=rejalashtirish.KUNLAR[SOZLAMA["jadval_kun"]])
+        ttk.Combobox(q, textvariable=self.kun, values=list(rejalashtirish.KUNLAR.values()), state="readonly",
+                     width=11).pack(side="left", padx=6)
+        ttk.Label(q, text="soat:", style="Karta.TLabel").pack(side="left")
+        self.vaqt = tk.StringVar(value=SOZLAMA["jadval_vaqt"])
+        ttk.Entry(q, textvariable=self.vaqt, width=7).pack(side="left", padx=6)
+        ttk.Button(q, text="Qo'llash", style="Kichik.TButton", command=self._jadval).pack(side="left", padx=6)
+        self.jadval_holat = ttk.Label(k, text="", style="KartaTafsil.TLabel")
+        self.jadval_holat.pack(anchor="w", pady=(4, 0))
+        ttk.Label(k, text="Belgilangan vaqtda faqat xavfsiz vaqtinchalik fayllar o'chiriladi va RAM bo'shatiladi; "
+                          "natija ekran burchagida xabar qilinadi.", style="KartaTafsil.TLabel",
+                  wraplength=px(820), justify="left").pack(anchor="w")
+        self.karantin_avto = tk.BooleanVar(value=SOZLAMA["karantin_avto"])
+        ttk.Checkbutton(k, text="Muddati o'tgan karantinni dastur ochilganda avtomatik o'chirish",
+                        variable=self.karantin_avto, style="Karta.TCheckbutton",
+                        command=lambda: self._bir("karantin_avto", self.karantin_avto.get())).pack(anchor="w",
+                                                                                                    pady=(12, 0))
+
+        # 3) Tozalash
+        k = karta("🧹  Tozalash qoidalari")
+        ttk.Label(k, text="Keraksiz fayllar uchun standart usul", style="Karta.TLabel").grid(row=0, column=0,
+                                                                                            sticky="w", pady=4)
+        self.usul = tk.StringVar(value=self.USULLAR[SOZLAMA["standart_usul"]])
+        ttk.Combobox(k, textvariable=self.usul, values=list(self.USULLAR.values()), state="readonly",
+                     width=46).grid(row=0, column=1, columnspan=2, sticky="w", padx=10)
+        for i, (kalit, nom, birlik, _) in enumerate(self.MAYDONLAR, start=1):
             ttk.Label(k, text=nom, style="Karta.TLabel").grid(row=i, column=0, sticky="w", pady=4)
             var = tk.IntVar(value=SOZLAMA[kalit])
-            ttk.Spinbox(k, from_=0, to=1000000, width=10, textvariable=var).grid(row=i, column=1, padx=10)
+            ttk.Spinbox(k, from_=0, to=1000000, width=10, textvariable=var).grid(row=i, column=1, sticky="w", padx=10)
             ttk.Label(k, text=birlik, style="KartaTafsil.TLabel").grid(row=i, column=2, sticky="w")
             self.qiymatlar[kalit] = var
+        ttk.Button(k, text="💾  Saqlash", style="Asosiy.TButton", command=self.saqla).grid(
+            row=len(self.MAYDONLAR) + 1, column=0, sticky="w", pady=(10, 0))
 
-        ttk.Label(self, text="Qo'shimcha skanerlanadigan papkalar", style="Bolim.TLabel").pack(anchor="w", pady=(16, 6))
-        q = ttk.Frame(self, style="Sahifa.TFrame")
-        q.pack(fill="x")
-        self.papkalar = tk.Listbox(q, height=5, relief="flat", font=(SHRIFT, 10), highlightthickness=1,
-                                   highlightbackground=RANG["chegara"])
-        self.papkalar.pack(side="left", fill="x", expand=True)
-        b = ttk.Frame(q, style="Sahifa.TFrame")
-        b.pack(side="left", padx=8, anchor="n")
-        ttk.Button(b, text="Qo'shish...", command=self.papka_qosh).pack(fill="x")
-        ttk.Button(b, text="Olib tashlash", command=self.papka_ol).pack(fill="x", pady=4)
+        # 4) Ogohlantirishlar
+        k = karta("🔔  Ogohlantirishlar")
+        self.ogoh = tk.BooleanVar(value=SOZLAMA["ogohlantirish"])
+        ttk.Checkbutton(k, text="RAM to'lganda yoki diskda joy kam qolganda ekran burchagida xabar berish",
+                        variable=self.ogoh, style="Karta.TCheckbutton",
+                        command=lambda: self._bir("ogohlantirish", self.ogoh.get())).grid(row=0, column=0,
+                                                                                          columnspan=3, sticky="w")
+        for i, (kalit, nom, birlik, dan, gacha) in enumerate(
+                (("ogoh_ram_foiz", "RAM band bo'lsa", "% dan ko'p", 50, 99),
+                 ("ogoh_disk_gb", "Tizim diskida bo'sh joy", "GB dan kam", 1, 500)), start=1):
+            ttk.Label(k, text=nom, style="Karta.TLabel").grid(row=i, column=0, sticky="w", pady=4)
+            var = tk.IntVar(value=SOZLAMA[kalit])
+            ttk.Spinbox(k, from_=dan, to=gacha, width=10, textvariable=var).grid(row=i, column=1, sticky="w", padx=10)
+            ttk.Label(k, text=birlik, style="KartaTafsil.TLabel").grid(row=i, column=2, sticky="w")
+            self.qiymatlar[kalit] = var
+        ttk.Button(k, text="💾  Saqlash", style="Asosiy.TButton", command=self.saqla).grid(
+            row=3, column=0, sticky="w", pady=(10, 0))
 
-        t = tugmalar_qatori(self, pady=(16, 0))
-        ttk.Button(t, text="💾  Saqlash", style="Asosiy.TButton", command=self.saqla).pack(side="left")
-        ttk.Button(t, text="Asl holatga qaytarish", command=self.tikla).pack(side="left", padx=8)
+        # 5) Papkalar va istisnolar
+        k = karta("📁  Papkalar va istisnolar")
+        self.papkalar = self._royxat(k, "Qo'shimcha skanerlanadigan papkalar:", "qoshimcha_papkalar", fayl=False)
+        self.istisnolar = self._royxat(k, "Istisnolar — bu papka va fayllarga hech qachon tegilmaydi:",
+                                       "istisnolar", fayl=True)
 
-        ttk.Label(self, text="Dastur haqida", style="Bolim.TLabel").pack(anchor="w", pady=(22, 6))
-        h = ttk.Frame(self, style="Karta.TFrame", padding=16)
-        h.pack(fill="x")
-        ttk.Label(h, text=f"Kompyuter Tozalagich {VERSIYA}  •  to'liq o'zbekcha  •  "
-                          f"{'Administrator' if admin_mi() else 'oddiy foydalanuvchi'} rejimi",
+        # 6) Zaxira
+        k = karta("💾  Sozlamalar zaxirasi")
+        q = ttk.Frame(k, style="KartaIchi.TFrame")
+        q.pack(anchor="w")
+        ttk.Button(q, text="⬆  Eksport (faylga saqlash)", command=self.eksport).pack(side="left")
+        ttk.Button(q, text="⬇  Import (fayldan yuklash)", command=self.import_).pack(side="left", padx=8)
+        ttk.Button(q, text="Asl holatga qaytarish", command=self.tikla).pack(side="left")
+        ttk.Label(k, text="Sozlamalarni boshqa kompyuterga ko'chirish yoki qayta o'rnatishdan oldin saqlab qo'yish "
+                          "uchun.", style="KartaTafsil.TLabel").pack(anchor="w", pady=(8, 0))
+
+        # 7) Dastur haqida
+        k = karta("ℹ  Dastur haqida")
+        ttk.Label(k, text=f"Kompyuter Tozalagich {VERSIYA}  •  to'liq o'zbekcha  •  "
+                          f"{'Administrator' if admin_mi() else 'oddiy foydalanuvchi'} rejimi  •  "
+                          f"skaner: {'C++ ko‘p oqimli' if tez.MAVJUD else 'Python'}",
                   style="Karta.TLabel").pack(anchor="w")
-        ttk.Label(h, text=f"Ma'lumotlar papkasi: {tozalash.ILOVA_PAPKA}", style="KartaTafsil.TLabel").pack(anchor="w")
-        hb = ttk.Frame(h, style="Karta.TFrame")
+        ttk.Label(k, text=f"Ma'lumotlar papkasi: {tozalash.ILOVA_PAPKA}", style="KartaTafsil.TLabel").pack(anchor="w")
+        hb = ttk.Frame(k, style="KartaIchi.TFrame")
         hb.pack(anchor="w", pady=(8, 0))
         ttk.Button(hb, text="📂  Ma'lumotlar papkasi", style="Kichik.TButton",
                    command=self.ilova_papka).pack(side="left")
-        if (LOYIHA_PAPKA / "main.py").exists():
+        if (LOYIHA_PAPKA / "main.py").exists() and not getattr(sys, "frozen", False):
             ttk.Button(hb, text=">_  Konsol versiyasini ochish", style="Kichik.TButton",
                        command=self.konsol).pack(side="left", padx=6)
-        self._papkalarni_korsat()
+        self._jadval_holati()
 
-    def _papkalarni_korsat(self):
-        self.papkalar.delete(0, "end")
-        for p in SOZLAMA["qoshimcha_papkalar"]:
-            self.papkalar.insert("end", p)
+    # ----------------------------------------------------------- yordamchilar
+    def _royxat(self, k, sarlavha, kalit, fayl):
+        ttk.Label(k, text=sarlavha, style="Karta.TLabel").pack(anchor="w", pady=(4, 4))
+        q = ttk.Frame(k, style="KartaIchi.TFrame")
+        q.pack(fill="x", pady=(0, 8))
+        lb = royxat_maydoni(q, height=4)
+        lb.pack(side="left", fill="x", expand=True)
+        b = ttk.Frame(q, style="KartaIchi.TFrame")
+        b.pack(side="left", padx=8, anchor="n")
+        ttk.Button(b, text="Papka qo'shish...", style="Kichik.TButton",
+                   command=lambda: self._qosh(kalit, lb, False)).pack(fill="x")
+        if fayl:
+            ttk.Button(b, text="Fayl qo'shish...", style="Kichik.TButton",
+                       command=lambda: self._qosh(kalit, lb, True)).pack(fill="x", pady=(4, 0))
+        ttk.Button(b, text="Olib tashlash", style="Kichik.TButton",
+                   command=lambda: self._ol(kalit, lb)).pack(fill="x", pady=4)
+        lb.kalit = kalit
+        self._royxatni_korsat(lb)
+        return lb
 
-    def korsatildi(self):
-        for kalit, var in self.qiymatlar.items():
-            var.set(SOZLAMA[kalit])
-        self._papkalarni_korsat()
+    @staticmethod
+    def _royxatni_korsat(lb):
+        lb.delete(0, "end")
+        for p in SOZLAMA[lb.kalit]:
+            lb.insert("end", p)
 
-    def papka_qosh(self):
-        yol = filedialog.askdirectory(title="Qo'shimcha papka")
+    def _qosh(self, kalit, lb, fayl):
+        yol = filedialog.askopenfilename(title="Istisno fayl") if fayl else \
+            filedialog.askdirectory(title="Papkani tanlang")
         if not yol:
             return
         yol = os.path.normpath(yol)
-        if tozalash.himoyalangan_mi(yol):
-            messagebox.showwarning("Himoya", "Bu tizim papkasi — qo'shib bo'lmaydi.")
-        elif yol not in SOZLAMA["qoshimcha_papkalar"]:
-            SOZLAMA["qoshimcha_papkalar"].append(yol)
+        if kalit == "qoshimcha_papkalar" and tozalash.himoyalangan_mi(yol):
+            self.bildir("Himoya", "Bu tizim papkasi yoki istisno — qo'shib bo'lmaydi.", "ogoh")
+            return
+        if yol not in SOZLAMA[kalit]:
+            SOZLAMA[kalit].append(yol)
             tozalash.sozlamalarni_saqla()
-            self._papkalarni_korsat()
+            self._royxatni_korsat(lb)
 
-    def papka_ol(self):
-        tanlov = self.papkalar.curselection()
+    def _ol(self, kalit, lb):
+        tanlov = lb.curselection()
         if tanlov:
-            SOZLAMA["qoshimcha_papkalar"].pop(tanlov[0])
+            SOZLAMA[kalit].pop(tanlov[0])
             tozalash.sozlamalarni_saqla()
-            self._papkalarni_korsat()
+            self._royxatni_korsat(lb)
+
+    def _bir(self, kalit, qiymat):
+        SOZLAMA[kalit] = qiymat
+        tozalash.sozlamalarni_saqla()
+        self.ilova.holat("Sozlama saqlandi.")
+
+    def _korinish(self):
+        try:
+            shrift = int(self.shrift.get().rstrip("%"))
+        except ValueError:
+            shrift = 100
+        SOZLAMA.update({"mavzu": self.mavzu.get(), "shrift": shrift})
+        tozalash.sozlamalarni_saqla()
+        self.ilova.qayta_qur("sozlama")
+
+    def _rang(self, kalit):
+        SOZLAMA["asosiy_rang"] = kalit
+        tozalash.sozlamalarni_saqla()
+        self.ilova.qayta_qur("sozlama")
+
+    def _windows_bilan(self):
+        ok, xabar = rejalashtirish.windows_bilan(self.win.get())
+        self.bildir("Windows bilan ishga tushirish", xabar, "ok" if ok else "xavf")
+        if not ok:
+            self.win.set(not self.win.get())
+
+    def _jadval_holati(self):
+        bor = rejalashtirish.jadval_bormi()
+        if bor and SOZLAMA["jadval"] != "yoq":
+            qachon = ("har kuni" if SOZLAMA["jadval"] == "kunlik"
+                      else f"har {rejalashtirish.KUNLAR[SOZLAMA['jadval_kun']]}") + f" {SOZLAMA['jadval_vaqt']} da"
+            self.jadval_holat.configure(text=f"✔ Faol: {qachon}")
+        elif bor:
+            self.jadval_holat.configure(text="✔ Rejalashtirilgan vazifa mavjud.")
+        else:
+            self.jadval_holat.configure(text="Hozir rejalashtirilgan tozalash yo'q.")
+
+    def _jadval(self):
+        davr = next(k for k, v in self.DAVRLAR.items() if v == self.davr.get())
+        kun = next(k for k, v in rejalashtirish.KUNLAR.items() if v == self.kun.get())
+        vaqt = self.vaqt.get().strip()
+        if len(vaqt) == 4 and vaqt[1] == ":":
+            vaqt = "0" + vaqt
+        if not tozalash._vaqt_togrimi(vaqt):
+            self.bildir("Vaqt", "Vaqtni SS:DD ko'rinishida kiriting, masalan 21:30.", "ogoh")
+            return
+
+        def tugadi(r):
+            ok, xabar = r
+            if ok:
+                SOZLAMA.update({"jadval": davr, "jadval_vaqt": vaqt, "jadval_kun": kun})
+                tozalash.sozlamalarni_saqla()
+            self.bildir("Avtomatik tozalash", xabar, "ok" if ok else "xavf")
+            self._jadval_holati()
+
+        self.ilova.fonda(lambda: rejalashtirish.jadval_ornat(davr, vaqt, kun), tugadi, "Vazifa sozlanmoqda...")
+
+    # --------------------------------------------------------------- amallar
+    def korsatildi(self):
+        for kalit, var in self.qiymatlar.items():
+            var.set(SOZLAMA[kalit])
+        self.usul.set(self.USULLAR[SOZLAMA["standart_usul"]])
+        self._royxatni_korsat(self.papkalar)
+        self._royxatni_korsat(self.istisnolar)
 
     def saqla(self):
-        for kalit, nom, _, minimal in self.MAYDONLAR:
+        chegaralar = {k: m for k, _, _, m in self.MAYDONLAR}
+        chegaralar.update({"ogoh_ram_foiz": 50, "ogoh_disk_gb": 1})
+        nomlar = {k: n for k, n, _, _ in self.MAYDONLAR}
+        nomlar.update({"ogoh_ram_foiz": "RAM ogohlantirishi", "ogoh_disk_gb": "Disk ogohlantirishi"})
+        yangi = {}
+        for kalit, minimal in chegaralar.items():
             try:
                 qiymat = int(self.qiymatlar[kalit].get())
             except (tk.TclError, ValueError):
                 qiymat = -1
             if qiymat < minimal:
-                messagebox.showwarning("Sozlamalar", f"«{nom}» uchun {minimal} yoki undan katta butun son kiriting.")
+                self.bildir("Sozlamalar", f"«{nomlar[kalit]}» uchun {minimal} yoki undan katta butun son kiriting.",
+                            "ogoh")
                 return
-            SOZLAMA[kalit] = qiymat
+            yangi[kalit] = qiymat
+        yangi["ogoh_ram_foiz"] = min(99, yangi["ogoh_ram_foiz"])
+        yangi["standart_usul"] = next(k for k, v in self.USULLAR.items() if v == self.usul.get())
+        SOZLAMA.update(yangi)
         if tozalash.sozlamalarni_saqla():
-            self.ilova.holat("Sozlamalar saqlandi.")
+            self.bildir("Sozlamalar", "Sozlamalar saqlandi.", "ok")
         else:
             messagebox.showerror("Sozlamalar", f"Saqlab bo'lmadi: {tozalash.SOZLAMA_FAYL}")
 
+    def eksport(self):
+        yol = filedialog.asksaveasfilename(title="Sozlamalarni saqlash", defaultextension=".json",
+                                           initialfile="tozalagich_sozlamalari.json", filetypes=[("JSON", "*.json")])
+        if yol:
+            ok = tozalash.sozlamalarni_eksport(yol)
+            self.bildir("Eksport", f"Saqlandi: {yol}" if ok else "Faylga yozib bo'lmadi.", "ok" if ok else "xavf")
+
+    def import_(self):
+        yol = filedialog.askopenfilename(title="Sozlamalar fayli", filetypes=[("JSON", "*.json"), ("Hammasi", "*.*")])
+        if not yol:
+            return
+        soni = tozalash.sozlamalarni_import(yol)
+        if not soni:
+            self.bildir("Import", "Bu faylda yaroqli sozlamalar topilmadi.", "xavf")
+            return
+        self.ilova.avto_yukla()
+        self.ilova.qayta_qur("sozlama")
+        self.ilova.bildir("Import", f"{soni} ta sozlama yuklandi.", "ok")
+
     def tikla(self):
-        if messagebox.askyesno("Sozlamalar", "Hamma sozlamalar asl holatiga qaytarilsinmi?"):
+        if messagebox.askyesno("Sozlamalar", "Hamma sozlamalar (ko'rinish ham) asl holatiga qaytarilsinmi?"):
             tozalash.sozlamalarni_tikla()
             self.ilova.avto_yukla()
-            self.korsatildi()
-            self.ilova.holat("Sozlamalar tiklandi.")
+            self.ilova.qayta_qur("sozlama")
+            self.ilova.bildir("Sozlamalar", "Sozlamalar asl holatiga qaytarildi.", "ok")
 
     def ilova_papka(self):
         tozalash.ILOVA_PAPKA.mkdir(parents=True, exist_ok=True)
@@ -1270,19 +2342,37 @@ class SozlamalarSahifa(Sahifa):
             messagebox.showerror("Xato", str(e))
 
 
-SAHIFALAR = [
-    ("bosh", "🏠  Bosh sahifa", BoshSahifa),
-    ("ram", "⚡  RAMni tozalash", RamSahifa),
-    ("keraksiz", "🧹  Keraksiz fayllar", KeraksizSahifa),
-    ("dublikat", "🗂  Dublikatlar", DublikatSahifa),
-    ("katta", "📦  Katta va eski fayllar", KattaSahifa),
-    ("hajm", "📊  Papkalar hajmi", HajmSahifa),
-    ("jarayon", "⚙  Jarayonlar", JarayonlarSahifa),
-    ("avto", "🚀  Avtozagruzka", AvtoSahifa),
-    ("karantin", "♻  Karantin va tarix", KarantinSahifa),
-    ("malumot", "💻  Kompyuter haqida", MalumotSahifa),
-    ("sozlama", "🔧  Sozlamalar", SozlamalarSahifa),
+BOLIMLAR = [
+    ("ASOSIY", [
+        ("bosh", "🏠  Bosh sahifa", BoshSahifa),
+        ("tezlash", "🚀  Tezlashtirish", TezlashSahifa),
+        ("ram", "⚡  RAMni tozalash", RamSahifa),
+    ]),
+    ("TOZALASH", [
+        ("keraksiz", "🧹  Keraksiz fayllar", KeraksizSahifa),
+        ("maxfiylik", "🕵  Maxfiylik izlari", MaxfiylikSahifa),
+        ("dublikat", "🗂  Dublikatlar", DublikatSahifa),
+        ("katta", "📦  Katta va eski fayllar", KattaSahifa),
+        ("hajm", "📊  Papkalar hajmi", HajmSahifa),
+        ("turlar", "🧩  Fayl turlari", TurlarSahifa),
+        ("maydala", "🔥  Fayl maydalagich", MaydalashSahifa),
+    ]),
+    ("ASBOBLAR", [
+        ("dasturlar", "📀  O'rnatilgan dasturlar", DasturlarSahifa),
+        ("avto", "⏻  Avtozagruzka", AvtoSahifa),
+        ("jarayon", "⚙  Jarayonlar", JarayonlarSahifa),
+        ("internet", "🌐  Internet va tarmoq", InternetSahifa),
+        ("disk", "💽  Disk salomatligi", DiskSahifa),
+        ("quvvat", "🔋  Quvvat rejimi", QuvvatSahifa),
+        ("tiklash", "↩  Tiklash nuqtasi", TiklashSahifa),
+    ]),
+    ("TIZIM", [
+        ("karantin", "♻  Karantin va tarix", KarantinSahifa),
+        ("malumot", "💻  Kompyuter haqida", MalumotSahifa),
+        ("sozlama", "🔧  Sozlamalar", SozlamalarSahifa),
+    ]),
 ]
+SAHIFALAR = [s for _, royxat in BOLIMLAR for s in royxat]
 
 
 # ===================================================================== Ilova
@@ -1290,19 +2380,19 @@ class Ilova(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(f"Kompyuter Tozalagich {VERSIYA}" + ("  [Administrator]" if admin_mi() else ""))
-        self.geometry("1220x780")
-        self.minsize(1040, 660)
-        self.configure(bg=RANG["fon"])
+        self.geometry("1240x800")
+        self.minsize(1060, 660)
         self.report_callback_exception = self._kutilmagan_xato
-        self._uslublar()
 
         self.navbat = queue.Queue()
         self.kutayotganlar = []
         self.band_mi = False
         self.toxtat_signal = threading.Event()
+        self._fon_xabari = None
         self.joriy = None
         self.sahifalar = {}
         self.tugmalar = {}
+        self._ogoh_vaqti = {"ram": 0.0, "disk": 0.0}
 
         self.avto_ram = tk.BooleanVar()
         self.avto_foiz = tk.IntVar()
@@ -1311,90 +2401,163 @@ class Ilova(tk.Tk):
         self.avto_oxirgi_matn = ""
         self.avto_yukla()
 
+        self._uslublar()
         self._qur()
         self.korsat("bosh")
+        self.bind_all("<MouseWheel>", self._gildirak, add="+")
         self.after(100, self._navbatni_tekshir)
         self.after(1500, self._tik)
+        if SOZLAMA["karantin_avto"]:
+            self.after(2500, self._karantin_avto)
 
     # ------------------------------------------------------------- Ko'rinish
     def _uslublar(self):
+        R = RANG
+        self.configure(bg=R["fon"])
         s = ttk.Style(self)
         try:
             s.theme_use("clam")
         except tk.TclError:
             pass
-        f = RANG["fon"]
-        s.configure(".", font=(SHRIFT, 10), background=f, foreground=RANG["matn"])
+        f, k = R["fon"], R["karta"]
+        s.configure(".", font=sh(10), background=f, foreground=R["matn"], bordercolor=R["chegara"],
+                    lightcolor=k, darkcolor=R["chegara"], troughcolor=R["chegara"], fieldbackground=R["maydon"],
+                    selectbackground=R["asosiy"], selectforeground="white", insertcolor=R["matn"],
+                    arrowcolor=R["matn"], focuscolor=R["asosiy"])
+        s.map(".", foreground=[("disabled", R["kul"])])
         s.configure("Sahifa.TFrame", background=f)
-        s.configure("Karta.TFrame", background=RANG["karta"], relief="solid", borderwidth=1,
-                    bordercolor=RANG["chegara"])
+        s.configure("KartaIchi.TFrame", background=k)
+        s.configure("Karta.TFrame", background=k, relief="solid", borderwidth=1, bordercolor=R["chegara"])
         s.configure("Sahifa.TLabel", background=f)
-        s.configure("Qalin.TLabel", background=f, font=(SHRIFT, 10, "bold"))
-        s.configure("Sarlavha.TLabel", background=f, font=(SHRIFT, 20, "bold"))
-        s.configure("Izoh.TLabel", background=f, foreground=RANG["kul"])
-        s.configure("Bolim.TLabel", background=f, font=(SHRIFT, 12, "bold"))
-        s.configure("Natija.TLabel", background=f, foreground=RANG["yashil"], font=(SHRIFT, 10, "bold"))
-        s.configure("Karta.TLabel", background=RANG["karta"])
-        s.configure("KartaNom.TLabel", background=RANG["karta"], foreground=RANG["kul"], font=(SHRIFT, 10, "bold"))
-        s.configure("KartaQiymat.TLabel", background=RANG["karta"], font=(SHRIFT, 24, "bold"))
-        s.configure("KartaTafsil.TLabel", background=RANG["karta"], foreground=RANG["kul"])
-        s.configure("KartaNatija.TLabel", background=RANG["karta"], foreground=RANG["yashil"],
-                    font=(SHRIFT, 10, "bold"))
-        s.configure("KartaOgoh.TLabel", background=RANG["karta"], foreground=RANG["sariq"])
-        s.configure("Karta.TCheckbutton", background=RANG["karta"])
-        s.map("Karta.TCheckbutton", background=[("active", RANG["karta"])])
-        s.configure("TRadiobutton", background=f)
-        s.configure("TButton", padding=(12, 6))
+        s.configure("Qalin.TLabel", background=f, font=sh(10, "bold"))
+        s.configure("Sarlavha.TLabel", background=f, font=sh(20, "bold"))
+        s.configure("Izoh.TLabel", background=f, foreground=R["kul"])
+        s.configure("Bolim.TLabel", background=f, font=sh(12, "bold"))
+        s.configure("Natija.TLabel", background=f, foreground=R["yashil"], font=sh(10, "bold"))
+        s.configure("Xulosa.TLabel", background=f, foreground=R["yashil"], font=sh(13, "bold"))
+        s.configure("Karta.TLabel", background=k)
+        s.configure("KartaNom.TLabel", background=k, foreground=R["kul"], font=sh(10, "bold"))
+        s.configure("KartaQiymat.TLabel", background=k, font=sh(24, "bold"))
+        s.configure("KartaTafsil.TLabel", background=k, foreground=R["kul"])
+        s.configure("KartaNatija.TLabel", background=k, foreground=R["yashil"], font=sh(10, "bold"))
+        s.configure("KartaOgoh.TLabel", background=k, foreground=R["sariq"])
+        for nom, fon in (("TCheckbutton", f), ("TRadiobutton", f), ("Karta.TCheckbutton", k),
+                         ("Karta.TRadiobutton", k)):
+            s.configure(nom, background=fon, indicatorbackground=R["maydon"], indicatorforeground=R["asosiy"],
+                        upperbordercolor=R["kul"], lowerbordercolor=R["kul"])
+            s.map(nom, background=[("active", fon)],
+                  indicatorbackground=[("pressed", R["tanlov"]), ("selected", R["maydon"])])
+        s.configure("TButton", padding=(12, 6), background=R["tugma"], foreground=R["matn"],
+                    bordercolor=R["chegara"], lightcolor=R["tugma"], darkcolor=R["tugma"], focuscolor=R["tugma"])
+        s.map("TButton", background=[("pressed", R["tugma_hover"]), ("active", R["tugma_hover"])],
+              lightcolor=[("active", R["tugma_hover"])], darkcolor=[("active", R["tugma_hover"])])
         s.configure("Kichik.TButton", padding=(8, 3))
-        for nom, pad, shrift in (("Asosiy.TButton", (14, 7), (SHRIFT, 10, "bold")),
-                                 ("Katta.TButton", (26, 12), (SHRIFT, 13, "bold"))):
-            s.configure(nom, background=RANG["asosiy"], foreground="white", padding=pad, font=shrift,
-                        bordercolor=RANG["asosiy"], lightcolor=RANG["asosiy"], darkcolor=RANG["asosiy"])
-            s.map(nom, background=[("disabled", "#93c5fd"), ("active", RANG["asosiy_hover"])],
+        for nom, pad, shrift, rang, hover in (
+                ("Asosiy.TButton", (14, 7), sh(10, "bold"), R["asosiy"], R["asosiy_hover"]),
+                ("Katta.TButton", (26, 12), sh(13, "bold"), R["asosiy"], R["asosiy_hover"]),
+                ("Xavfli.TButton", (14, 7), sh(10, "bold"), R["qizil"], _aralash(R["qizil"], "#000000", 0.85))):
+            s.configure(nom, background=rang, foreground="white", padding=pad, font=shrift,
+                        bordercolor=rang, lightcolor=rang, darkcolor=rang, focuscolor=rang)
+            s.map(nom, background=[("disabled", R["asosiy_och"]), ("pressed", hover), ("active", hover)],
+                  lightcolor=[("active", hover)], darkcolor=[("active", hover)],
                   foreground=[("disabled", "white")])
-        for nom, rang in (("Yashil", RANG["yashil"]), ("Sariq", RANG["sariq"]), ("Qizil", RANG["qizil"])):
-            s.configure(f"{nom}.Horizontal.TProgressbar", background=rang, troughcolor=RANG["chegara"],
-                        bordercolor=RANG["chegara"], lightcolor=rang, darkcolor=rang, thickness=10)
-        s.configure("Treeview", rowheight=26, background=RANG["karta"], fieldbackground=RANG["karta"])
-        s.configure("Treeview.Heading", font=(SHRIFT, 10, "bold"), padding=(6, 5))
-        s.map("Treeview", background=[("selected", "#dbeafe")], foreground=[("selected", RANG["matn"])])
+        for nom in ("TEntry", "TSpinbox", "TCombobox"):
+            s.configure(nom, fieldbackground=R["maydon"], foreground=R["matn"], bordercolor=R["chegara"],
+                        lightcolor=R["maydon"], darkcolor=R["maydon"], background=R["tugma"], arrowcolor=R["matn"],
+                        padding=4)
+            s.map(nom, bordercolor=[("focus", R["asosiy"])], lightcolor=[("focus", R["asosiy"])],
+                  fieldbackground=[("readonly", R["maydon"]), ("disabled", f)],
+                  foreground=[("readonly", R["matn"])],
+                  selectbackground=[("readonly", R["maydon"])], selectforeground=[("readonly", R["matn"])])
+        self.option_add("*TCombobox*Listbox.background", R["maydon"])
+        self.option_add("*TCombobox*Listbox.foreground", R["matn"])
+        self.option_add("*TCombobox*Listbox.selectBackground", R["asosiy"])
+        self.option_add("*TCombobox*Listbox.selectForeground", "white")
+        self.option_add("*TCombobox*Listbox.font", sh(10))
+        s.configure("TScrollbar", background=R["tugma"], troughcolor=f, bordercolor=f, arrowcolor=R["kul"],
+                    lightcolor=R["tugma"], darkcolor=R["tugma"])
+        s.map("TScrollbar", background=[("active", R["tugma_hover"])])
+        s.configure("TSeparator", background=R["chegara"])
+        for nom, rang in (("Yashil", R["yashil"]), ("Sariq", R["sariq"]), ("Qizil", R["qizil"])):
+            s.configure(f"{nom}.Horizontal.TProgressbar", background=rang, troughcolor=R["chegara"],
+                        bordercolor=R["chegara"], lightcolor=rang, darkcolor=rang, thickness=10)
+        s.configure("Treeview", rowheight=px(26), background=k, fieldbackground=k, foreground=R["matn"],
+                    bordercolor=R["chegara"], font=sh(10))
+        s.configure("Treeview.Heading", font=sh(10, "bold"), padding=(6, 5), background=R["tugma"],
+                    foreground=R["matn"], bordercolor=R["chegara"], lightcolor=R["tugma"], darkcolor=R["tugma"])
+        s.map("Treeview.Heading", background=[("active", R["tugma_hover"])])
+        s.map("Treeview", background=[("selected", R["tanlov"])], foreground=[("selected", R["matn"])])
 
     def _qur(self):
-        yon = tk.Frame(self, bg=RANG["yon"], width=262)
+        R = RANG
+        yon = tk.Frame(self, bg=R["yon"], width=px(250))
         yon.pack(side="left", fill="y")
         yon.pack_propagate(False)
-        tk.Label(yon, text="🧹 Tozalagich", bg=RANG["yon"], fg="white",
-                 font=(SHRIFT, 16, "bold")).pack(anchor="w", padx=18, pady=(20, 0))
-        skaner_turi = "⚡ C++ tezkor" if tez.MAVJUD else "o'zbekcha"
-        tk.Label(yon, text=f"v{VERSIYA}  •  {skaner_turi}",
-                 bg=RANG["yon"], fg=RANG["kul"],
-                 font=(SHRIFT, 9)).pack(anchor="w", padx=20, pady=(0, 16))
-        for kalit, nom, _ in SAHIFALAR:
-            t = tk.Label(yon, text=nom, anchor="w", bg=RANG["yon"], fg=RANG["yon_matn"],
-                         font=(SHRIFT, 10), padx=18, pady=9, cursor="hand2")
-            t.pack(fill="x", padx=8, pady=1)
-            t.bind("<Button-1>", lambda e, k=kalit: self.korsat(k))
-            t.bind("<Enter>", lambda e, k=kalit: self._hover(k, True))
-            t.bind("<Leave>", lambda e, k=kalit: self._hover(k, False))
-            self.tugmalar[kalit] = t
+        tk.Label(yon, text="🧹 Tozalagich", bg=R["yon"], fg="white",
+                 font=sh(16, "bold")).pack(anchor="w", padx=18, pady=(18, 0))
+        skaner_turi = "⚡ C++ skaner" if tez.MAVJUD else "o'zbekcha"
+        tk.Label(yon, text=f"v{VERSIYA}  •  {skaner_turi}", bg=R["yon"], fg=R["yon_bolim"],
+                 font=sh(9)).pack(anchor="w", padx=20, pady=(0, 8))
         if WINDOWS and not admin_mi():
             tk.Button(yon, text="🛡  Administrator rejimi", command=self.admin_qilib_och,
-                      bg=RANG["yon_hover"], fg="white", activebackground=RANG["asosiy"], activeforeground="white",
-                      relief="flat", font=(SHRIFT, 9), padx=10, pady=6, cursor="hand2"
-                      ).pack(side="bottom", fill="x", padx=14, pady=14)
+                      bg=R["yon_hover"], fg="white", activebackground=R["asosiy"], activeforeground="white",
+                      relief="flat", font=sh(9), padx=10, pady=5, cursor="hand2", bd=0
+                      ).pack(side="bottom", fill="x", padx=14, pady=12)
+        ay = Aylanuvchi(yon, R["yon"], chiziq=False)
+        ay.pack(fill="both", expand=True)
+        for bolim, royxat in BOLIMLAR:
+            tk.Label(ay.ichki, text=bolim, bg=R["yon"], fg=R["yon_bolim"], font=sh(8, "bold"),
+                     anchor="w").pack(fill="x", padx=22, pady=(10, 2))
+            for kalit, nom, _ in royxat:
+                t = tk.Label(ay.ichki, text=nom, anchor="w", bg=R["yon"], fg=R["yon_matn"],
+                             font=sh(10), padx=16, pady=px(6), cursor="hand2")
+                t.pack(fill="x", padx=8, pady=0)
+                t.bind("<Button-1>", lambda e, k=kalit: self.korsat(k))
+                t.bind("<Enter>", lambda e, k=kalit: self._hover(k, True))
+                t.bind("<Leave>", lambda e, k=kalit: self._hover(k, False))
+                self.tugmalar[kalit] = t
 
-        ong = tk.Frame(self, bg=RANG["fon"])
+        ong = tk.Frame(self, bg=R["fon"])
         ong.pack(side="left", fill="both", expand=True)
-        pastki = tk.Frame(ong, bg="#e5e7eb", height=30)
+        pastki = tk.Frame(ong, bg=R["pastki"], height=30)
         pastki.pack(side="bottom", fill="x")
-        self.holat_matni = tk.Label(pastki, text="Tayyor", bg="#e5e7eb", fg=RANG["matn"], font=(SHRIFT, 9),
-                                    anchor="w")
-        self.holat_matni.pack(side="left", padx=12, fill="x", expand=True)
+        self.holat_matni = tk.Label(pastki, text="Tayyor", bg=R["pastki"], fg=R["matn"], font=sh(9), anchor="w")
+        self.holat_matni.pack(side="left", padx=12, pady=4, fill="x", expand=True)
         self.toxtat_tugma = ttk.Button(pastki, text="To'xtatish", style="Kichik.TButton", command=self.toxtat)
         self.jarayon_bar = ttk.Progressbar(pastki, mode="indeterminate", length=180,
                                            style="Yashil.Horizontal.TProgressbar")
         self.konteyner = ttk.Frame(ong, style="Sahifa.TFrame")
         self.konteyner.pack(fill="both", expand=True)
+
+    def qayta_qur(self, sahifa=None, _kutildi=False):
+        """Mavzu/rang/shrift o'zgarganda butun oynani qaytadan chizadi."""
+        if self.band_mi or self.kutayotganlar:
+            if not _kutildi:
+                self.bildir("Biroz kuting", "Amal tugagach ko'rinish yangilanadi.", "info")
+            self.after(500, lambda: self.qayta_qur(sahifa, True))
+            return
+        mavzuni_qolla()
+        sahifa = sahifa or self.joriy or "bosh"
+        for w in self.winfo_children():
+            if not isinstance(w, Bildirishnoma):
+                w.destroy()
+        self.sahifalar, self.tugmalar, self.joriy = {}, {}, None
+        self._uslublar()
+        self._qur()
+        self.korsat(sahifa)
+
+    def _gildirak(self, e):
+        try:
+            w = self.winfo_containing(e.x_root, e.y_root)
+        except (KeyError, tk.TclError):
+            return
+        while w is not None:
+            if isinstance(w, (ttk.Treeview, tk.Text, tk.Listbox, ttk.Combobox, ttk.Spinbox)):
+                return
+            if isinstance(w, Aylanuvchi):
+                w.aylantir(e.delta)
+                return
+            w = getattr(w, "master", None)
 
     def _hover(self, kalit, ustida):
         if kalit != self.joriy:
@@ -1406,17 +2569,26 @@ class Ilova(tk.Tk):
             self.sahifalar[kalit] = klass(self.konteyner, self)
         if self.joriy:
             self.sahifalar[self.joriy].pack_forget()
-            self.tugmalar[self.joriy].configure(bg=RANG["yon"], fg=RANG["yon_matn"], font=(SHRIFT, 10))
+            self.tugmalar[self.joriy].configure(bg=RANG["yon"], fg=RANG["yon_matn"], font=sh(10))
         self.joriy = kalit
-        self.tugmalar[kalit].configure(bg=RANG["yon_tanlangan"], fg="white", font=(SHRIFT, 10, "bold"))
+        self.tugmalar[kalit].configure(bg=RANG["yon_tanlangan"], fg="white", font=sh(10, "bold"))
         sahifa = self.sahifalar[kalit]
         sahifa.pack(fill="both", expand=True)
         sahifa.korsatildi()
-        if amal and kalit == "keraksiz":
-            sahifa.skanerla(amal[0])
+        if amal:
+            sahifa.amal(*amal)
 
     def holat(self, matn):
         self.holat_matni.configure(text=matn)
+
+    def bildir(self, sarlavha, matn, daraja="info", bosilsa=None, vaqt=None):
+        """Ekran burchagida o'zi yopiladigan xabar."""
+        if vaqt is None:
+            vaqt = 4000 + min(6000, len(matn) * 35)
+        try:
+            return Bildirishnoma(self, sarlavha, matn, daraja, bosilsa, vaqt)
+        except tk.TclError:
+            return None
 
     # --------------------------------------------------------- Fon vazifalari
     def fonda(self, ish, tayyor, matn="Ishlanmoqda...", toxtatsa_boladi=False, navbatga=False):
@@ -1429,7 +2601,7 @@ class Ilova(tk.Tk):
             if navbatga:
                 self.kutayotganlar.append((ish, tayyor, matn, toxtatsa_boladi))
             else:
-                messagebox.showinfo("Biroz kuting", "Boshqa amal bajarilmoqda. U tugashini kuting.")
+                self.bildir("Biroz kuting", "Boshqa amal bajarilmoqda. U tugashini kuting.", "info")
             return False
         self.band_mi = True
         self.toxtat_signal.clear()
@@ -1450,15 +2622,23 @@ class Ilova(tk.Tk):
         threading.Thread(target=ishchi, daemon=True).start()
         return True
 
+    def fon_xabar(self, matn):
+        """Fon oqimidan holat satriga xabar (oqim uchun xavfsiz)."""
+        self._fon_xabari = matn
+
     def toxtat(self):
         self.toxtat_signal.set()
         self.holat("To'xtatilmoqda...")
 
     def _navbatni_tekshir(self):
         try:
+            if self._fon_xabari is not None and self.band_mi:
+                self.holat(self._fon_xabari)
+                self._fon_xabari = None
             while True:
                 tayyor, natija, xato = self.navbat.get_nowait()
                 self.band_mi = False
+                self._fon_xabari = None
                 self.config(cursor="")
                 self.jarayon_bar.stop()
                 self.jarayon_bar.pack_forget()
@@ -1468,7 +2648,10 @@ class Ilova(tk.Tk):
                     messagebox.showerror("Kutilmagan xatolik", f"{xato}\n\nBatafsil: {tozalash.XATO_LOG}")
                 else:
                     self.holat("Tayyor")
-                    tayyor(natija)
+                    try:
+                        tayyor(natija)
+                    except tk.TclError:
+                        pass  # natija kelguncha oyna qayta chizilgan bo'lsa
         except queue.Empty:
             pass
         if not self.band_mi and self.kutayotganlar:
@@ -1492,8 +2675,46 @@ class Ilova(tk.Tk):
             if self.joriy:
                 self.sahifalar[self.joriy].tik()
             self._avto_tekshir()
+            self._ogoh_tekshir()
         finally:
             self.after(1500, self._tik)
+
+    def _ogoh_tekshir(self):
+        if not SOZLAMA["ogohlantirish"]:
+            return
+        hozir = time.time()
+        if hozir - self._ogoh_vaqti["ram"] > 15 * 60:
+            h = xotira.xotira_holati()
+            if h and h["foiz"] >= SOZLAMA["ogoh_ram_foiz"]:
+                self._ogoh_vaqti["ram"] = hozir
+                self.bildir("Operativ xotira to'lmoqda", f"RAM {h['foiz']:.0f}% band (bo'sh: {ui.hajm(h['bosh'])}). "
+                            "Tozalash uchun bosing.", "ogoh", bosilsa=lambda: self._oldinga("ram"), vaqt=9000)
+        if hozir - self._ogoh_vaqti["disk"] > 2 * 3600:
+            try:
+                d = shutil.disk_usage(Path.home().anchor or "/")
+            except OSError:
+                return
+            if d.free < SOZLAMA["ogoh_disk_gb"] * 1024 ** 3:
+                self._ogoh_vaqti["disk"] = hozir
+                self.bildir("Diskda joy kam", f"Tizim diskida atigi {ui.hajm(d.free)} bo'sh joy qoldi. "
+                            "Keraksiz fayllarni tozalash uchun bosing.", "xavf",
+                            bosilsa=lambda: self._oldinga("keraksiz"), vaqt=9000)
+
+    def _oldinga(self, sahifa):
+        if self.state() == "iconic":
+            self.deiconify()
+        self.lift()
+        self.focus_force()
+        self.korsat(sahifa)
+
+    def _karantin_avto(self):
+        def tugadi(r):
+            soni, hajm = r
+            if soni:
+                self.bildir("Karantin", f"Muddati o'tgan {ui.son(soni)} ta fayl ({ui.hajm(hajm)}) karantindan "
+                                        "o'chirildi.", "ok")
+
+        self.fonda(rejalashtirish.karantin_avto, tugadi, "Eski karantin tekshirilmoqda...", navbatga=True)
 
     # --------------------------------------------------------- RAM tozalash
     def ram_tozala(self, tayyor, chuqur=True, jim=False):
@@ -1534,6 +2755,8 @@ class Ilova(tk.Tk):
         def tugadi(n):
             self.avto_oxirgi_matn = (f"Oxirgi avtomatik tozalash {time.strftime('%H:%M')}: "
                                      f"{ui.hajm(n['bushadi'])} bo'shatildi.")
+            if n["bushadi"] >= 100 * 1024 * 1024:
+                self.bildir("Avtomatik RAM tozalash", f"{ui.hajm(n['bushadi'])} operativ xotira bo'shatildi.", "ok")
 
         self.ram_tozala(tugadi, chuqur=True, jim=True)
 
@@ -1545,7 +2768,7 @@ class Ilova(tk.Tk):
 
         def tugadi(natija):
             ok, xabar = natija
-            (messagebox.showinfo if ok else messagebox.showerror)("Jarayon", xabar)
+            self.bildir("Jarayon", xabar, "ok" if ok else "xavf")
             keyin()
 
         self.fonda(lambda: monitor.jarayonni_toxtat(pid), tugadi, f"«{nom}» yopilmoqda...")
@@ -1553,18 +2776,12 @@ class Ilova(tk.Tk):
     def admin_qilib_och(self):
         if not WINDOWS:
             return
-        if getattr(sys, "frozen", False):
-            dastur, parametr = sys.executable, ""
-        else:
-            dastur = sys.executable  # konsol oynasi chiqmasligi uchun pythonw afzal
-            if dastur.lower().endswith("python.exe") and os.path.exists(dastur[:-10] + "pythonw.exe"):
-                dastur = dastur[:-10] + "pythonw.exe"
-            parametr = f'"{Path(__file__).resolve()}"'
-        natija = ctypes_shell_execute(dastur, parametr, str(LOYIHA_PAPKA))
+        dastur, parametrlar = rejalashtirish.ishga_tushirish_buyrugi()
+        natija = ctypes_shell_execute(dastur, subprocess.list2cmdline(parametrlar), str(LOYIHA_PAPKA))
         if natija > 32:
             self.destroy()
         else:
-            messagebox.showinfo("Administrator", "Administrator huquqi berilmadi.")
+            self.bildir("Administrator", "Administrator huquqi berilmadi.", "ogoh")
 
 
 def ctypes_shell_execute(dastur, parametr, papka):
@@ -1609,9 +2826,47 @@ def _psutil_tayyorla(ildiz):
         ildiz.config(cursor="")
 
 
-def main():
+def jim_tozalash_rejimi():
+    """Rejalashtirilgan vazifa: oynasiz tozalash, oxirida bildirishnoma."""
+    ildiz = tk.Tk()
+    ildiz.withdraw()
+    natija = {}
+
+    def ish():
+        try:
+            natija["n"] = rejalashtirish.jim_tozalash()
+        except Exception as e:  # noqa: BLE001
+            tozalash.xatoni_yoz()
+            natija["xato"] = e
+
+    oqim = threading.Thread(target=ish, daemon=True)
+    oqim.start()
+
+    def tekshir():
+        if oqim.is_alive():
+            ildiz.after(300, tekshir)
+            return
+        if "n" in natija:
+            n = natija["n"]
+            matn = (f"{ui.son(n['fayllar'])} ta keraksiz fayl o'chirildi — diskda {ui.hajm(n['disk'])}, "
+                    f"operativ xotirada {ui.hajm(n['ram'])} bo'shadi.")
+            Bildirishnoma(ildiz, "Avtomatik tozalash tugadi", matn, "ok", vaqt=8000)
+        else:
+            Bildirishnoma(ildiz, "Avtomatik tozalash", f"Xatolik: {natija.get('xato')}", "xavf", vaqt=8000)
+        ildiz.after(8500, ildiz.destroy)
+
+    ildiz.after(300, tekshir)
+    ildiz.mainloop()
+    return 0
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
     _dpi_sozla()
     tozalash.sozlamalarni_yukla()
+    mavzuni_qolla()
+    if "--jim-tozalash" in argv:
+        return jim_tozalash_rejimi()
     if monitor.psutil is None:
         vaqtincha = tk.Tk()
         vaqtincha.withdraw()
@@ -1620,6 +2875,8 @@ def main():
     if monitor.psutil is not None:
         monitor.psutil.cpu_percent(None)  # birinchi o'lchov uchun
     ilova = Ilova()
+    if "--kichik" in argv:
+        ilova.iconify()
     ilova.mainloop()
     return 0
 

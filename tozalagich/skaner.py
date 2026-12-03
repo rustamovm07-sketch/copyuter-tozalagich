@@ -198,6 +198,12 @@ def tizim_toifalari():
         T.append(_toifa("dev", "Dasturchi keshlari (pip, npm)",
                         "Yuklab olingan paketlar keshi; kerak bo'lsa qayta yuklanadi.",
                         [j(local, "pip", "Cache"), j(local, "npm-cache")]))
+        T.append(_toifa("dx", "DirectX va grafik drayver keshi",
+                        "O'yin va dasturlarning shader keshi; kerak bo'lsa qayta yaratiladi.",
+                        [j(local, "D3DSCache"), j(local, "NVIDIA", "DXCache"), j(local, "NVIDIA", "GLCache"),
+                         j(local, "AMD", "DxCache"), j(local, "AMD", "GLCache")], min_soat=24))
+        if admin_mi():
+            T += _windows_kengaytirilgan(tizim)
         savat = []
         for harf in _qattiq_disklar():
             p = f"{harf}:\\$Recycle.Bin"
@@ -244,6 +250,79 @@ def tizim_toifalari():
                         "Dasturlar keshi (ba'zilari qayta yuklab olinishi kerak bo'ladi).",
                         [kesh], xavf="o'rta", yashirin=True))
     return T
+
+
+def _windows_kengaytirilgan(tizim):
+    """Administrator rejimidagi kengaytirilgan Windows tozalash (3.0)."""
+    j = os.path.join
+    programdata = os.environ.get("ProgramData", r"C:\ProgramData")
+    joylar = {
+        "wu": [j(tizim, "SoftwareDistribution", "Download")],
+        "do": [j(tizim, "ServiceProfiles", "NetworkService", "AppData", "Local", "Microsoft", "Windows",
+                 "DeliveryOptimization", "Cache")],
+        "jurnal": [j(tizim, "Logs", "CBS"), j(tizim, "Logs", "DISM"), j(tizim, "Logs", "MeasuredBoot"),
+                   j(tizim, "Panther")],
+        "wer": [j(programdata, "Microsoft", "Windows", "WER", "ReportArchive"),
+                j(programdata, "Microsoft", "Windows", "WER", "ReportQueue")],
+    }
+    for royxat in joylar.values():
+        for p in royxat:
+            tozalash.ruxsat_qosh(p)
+    return [
+        _toifa("wu", "Windows Update yuklamalari keshi",
+               "O'rnatib bo'lingan yangilanishlarning yuklab olingan fayllari (7 kundan eski).",
+               joylar["wu"], xavf="o'rta", min_soat=24 * 7),
+        _toifa("do", "Yetkazib berishni optimallashtirish keshi",
+               "Windows yangilanishlarini boshqa kompyuterlarga ulashish uchun saqlangan nusxalar.",
+               joylar["do"], min_soat=24),
+        _toifa("jurnal", "Windows tizim jurnallari (CBS, DISM)",
+               "O'rnatish va yangilanish jurnallari, 14 kundan eski.",
+               joylar["jurnal"], naqsh=("*.log", "*.cab", "*.etl", "*.xml"), min_soat=24 * 14),
+        _toifa("wer", "Tizim xato hisobotlari arxivi",
+               "Barcha foydalanuvchilar dasturlari yiqilganda yig'ilgan hisobotlar.",
+               joylar["wer"]),
+    ]
+
+
+def maxfiylik_toifalari():
+    """Maxfiylik izlari (3.0): oxirgi ochilgan fayllar ro'yxati, jump list va h.k. Faqat ro'yxatlar — fayllaringiz emas."""
+    uy = str(Path.home())
+    j = os.path.join
+    T = []
+    if os.name == "nt":
+        appdata = os.environ.get("APPDATA") or j(uy, "AppData", "Roaming")
+        local = os.environ.get("LOCALAPPDATA") or j(uy, "AppData", "Local")
+        recent = j(appdata, "Microsoft", "Windows", "Recent")
+        T.append(_toifa("recent", "Oxirgi ochilgan fayllar ro'yxati",
+                        "Explorer va «Tezkor kirish»dagi oxirgi fayllar yorliqlari. Fayllarning o'zi o'chirilmaydi.",
+                        [recent], naqsh=("*.lnk",)))
+        T.append(_toifa("jump", "Dasturlarning tezkor ro'yxatlari (jump list)",
+                        "Vazifalar panelida dastur ustiga o'ng tugma bosilganda chiqadigan oxirgi fayllar.",
+                        [j(recent, "AutomaticDestinations"), j(recent, "CustomDestinations")]))
+        T.append(_toifa("office", "Office oxirgi fayllar keshi",
+                        "Word, Excel va boshqalarning oxirgi hujjatlar ro'yxati keshi.",
+                        [j(appdata, "Microsoft", "Office", "Recent")]))
+        T.append(_toifa("qidiruv", "Explorer qidiruv va ilova keshi",
+                        "Explorer va Windows qidiruvining vaqtinchalik ma'lumotlari.",
+                        [j(local, "Microsoft", "Windows", "INetCache"),
+                         j(local, "Microsoft", "Windows", "WebCache.old")], min_soat=24))
+        T.append(_toifa("clip", "Ekran tasvirlari keshi (Snipping Tool)",
+                        "Vaqtinchalik saqlangan skrinshotlar.",
+                        [j(local, "Packages", "Microsoft.ScreenSketch_8wekyb3d8bbwe", "TempState")]))
+    else:
+        T.append(_toifa("recent", "Oxirgi ochilgan fayllar ro'yxati",
+                        "Fayl menejeridagi oxirgi fayllar ro'yxati.",
+                        [j(uy, ".local", "share")], naqsh=("recently-used.xbel",), yashirin=True))
+    return T
+
+
+def maxfiylik_skanerla():
+    toifalar = maxfiylik_toifalari()
+    korilgan = set()
+    for t in toifalar:
+        _toifani_skanerla(t, korilgan)
+    ui.holat_tozala()
+    return toifalar
 
 
 _POSIX_ISTISNO = (".pid", ".lock", ".sock", ".socket")
@@ -407,8 +486,10 @@ def toifalarni_boshqar(toifalar):
         fayllar = [f for t in tanlanganlar for f in t["fayllar"]]
         hammasi_xavfsiz = all(t["xavf"] == "past" for t in tanlanganlar)
         nomlar = ", ".join(dict.fromkeys(t["nom"].split(" (")[0] for t in tanlanganlar))
-        return tozalash.tozalash_jarayoni(fayllar, "Keraksiz fayllar: " + nomlar,
-                                          "butunlay" if hammasi_xavfsiz else "karantin")
+        usul = tozalash.SOZLAMA.get("standart_usul", "aqlli")
+        if usul == "aqlli":
+            usul = "butunlay" if hammasi_xavfsiz else "karantin"
+        return tozalash.tozalash_jarayoni(fayllar, "Keraksiz fayllar: " + nomlar, usul)
 
 
 def tizim_keraksizlarini_tozala():
