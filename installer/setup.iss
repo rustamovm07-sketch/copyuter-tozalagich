@@ -15,10 +15,14 @@ AppPublisherURL=https://github.com/rustamovm07-sketch/copyuter-tozalagich
 AppSupportURL=https://github.com/rustamovm07-sketch/copyuter-tozalagich/issues
 DefaultDirName={autopf}\{#Nomi}
 DefaultGroupName={#Nomi}
+; Microsoft Store ilovalari kabi sodda: xush kelibsiz -> qo'shimchalar -> o'rnatish -> tugatish
 DisableProgramGroupPage=yes
-; Administrator huquqisiz ham o'rnatiladi (foydalanuvchi papkasiga); xohlasa — hamma uchun
+DisableDirPage=yes
+DisableReadyPage=yes
+; Store ilovalari kabi administrator huquqisiz, joriy foydalanuvchiga o'rnatiladi
+; (%LOCALAPPDATA%\Programs). Hamma foydalanuvchilar uchun:  Setup.exe /ALLUSERS
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequiredOverridesAllowed=commandline
 OutputDir=..\dist
 OutputBaseFilename=KompyuterTozalagich_Setup_{#Versiya}
 SetupIconFile=..\assets\ikonka.ico
@@ -27,6 +31,8 @@ UninstallDisplayName={#Nomi}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+WizardImageFile=..\assets\ornatuvchi_katta.bmp,..\assets\ornatuvchi_katta@2x.bmp
+WizardSmallImageFile=..\assets\ornatuvchi_kichik.bmp,..\assets\ornatuvchi_kichik@2x.bmp
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -35,6 +41,9 @@ AppMutex=KompyuterTozalagich_Mutex
 CloseApplications=yes
 VersionInfoVersion={#Versiya}
 VersionInfoDescription={#Nomi} o'rnatuvchisi
+VersionInfoCompany=rustamovm07
+VersionInfoProductName={#Nomi}
+VersionInfoProductVersion={#Versiya}
 
 [Languages]
 Name: "uzbek"; MessagesFile: "Uzbek.isl"
@@ -45,13 +54,13 @@ Name: "avtostart"; Description: "Windows bilan birga fonda ishga tushirish (tavs
 
 [Files]
 Source: "..\dist\{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
-Name: "{group}\{#Nomi}"; Filename: "{app}\{#Exe}"
+; AppUserModelID dastur ichidagisi bilan bir xil: vazifalar panelida yorliq va oyna bitta ikonka bo'ladi
+Name: "{group}\{#Nomi}"; Filename: "{app}\{#Exe}"; Comment: "Kompyuterni tezlashtirish va tozalash"; AppUserModelID: "KompyuterTozalagich.Ilova"
 Name: "{group}\{#Nomi}ni o'chirish"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#Nomi}"; Filename: "{app}\{#Exe}"; Tasks: ishstoli
+Name: "{autodesktop}\{#Nomi}"; Filename: "{app}\{#Exe}"; Comment: "Kompyuterni tezlashtirish va tozalash"; AppUserModelID: "KompyuterTozalagich.Ilova"; Tasks: ishstoli
 
 [Registry]
 ; Dastur o'zi ham shu qiymatni (Sozlamalar → «Windows bilan birga ishga tushirish») boshqaradi

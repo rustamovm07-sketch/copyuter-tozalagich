@@ -79,7 +79,29 @@ def yasash():
     olchamlar = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]
     rasm.resize((256, 256), Image.LANCZOS).save(os.path.join(PAPKA, "ikonka.ico"), sizes=olchamlar)
     print("Tayyor:", os.path.join(PAPKA, "ikonka.ico"))
+    return rasm
+
+
+def ornatuvchi_rasmlari(ikonka):
+    """O'rnatuvchi (Inno Setup) oynasi uchun rasmlar: chapdagi katta panel va yuqoridagi kichik ikonka.
+    Har biri 100% va 200% ekran masshtabi uchun (24-bitli BMP)."""
+    for k in (1, 2):
+        w, h = 164 * k, 314 * k
+        panel = gradient(256, (37, 99, 235), (124, 58, 237)).resize((w, h), Image.BICUBIC).convert("RGBA")
+        d = ImageDraw.Draw(panel)
+        # orqa fondagi yaltiroq yulduzchalar
+        for cx, cy, r in ((0.18, 0.12, 9), (0.82, 0.22, 6), (0.75, 0.80, 11), (0.15, 0.88, 7), (0.55, 0.06, 5)):
+            yulduz(d, cx * w, cy * h, r * k, (255, 255, 255, 90))
+        i = int(120 * k)
+        panel.alpha_composite(ikonka.resize((i, i), Image.LANCZOS), ((w - i) // 2, int(h * 0.30)))
+        panel.convert("RGB").save(os.path.join(PAPKA, f"ornatuvchi_katta{'' if k == 1 else '@2x'}.bmp"))
+
+        s = 55 * k
+        kichik = Image.new("RGBA", (s, s), (255, 255, 255, 255))
+        kichik.alpha_composite(ikonka.resize((s, s), Image.LANCZOS))
+        kichik.convert("RGB").save(os.path.join(PAPKA, f"ornatuvchi_kichik{'' if k == 1 else '@2x'}.bmp"))
+    print("Tayyor: o'rnatuvchi rasmlari")
 
 
 if __name__ == "__main__":
-    yasash()
+    ornatuvchi_rasmlari(yasash())

@@ -21,12 +21,13 @@ cd /d "%~dp0"
 
 set "TEZ="
 if exist tozalagich\_tez.dll set "TEZ=--add-binary tozalagich\_tez.dll;tozalagich"
-if not exist assets\ikonka.ico %PY% assets\ikonka_yasash.py
+if not exist assets\ornatuvchi_katta.bmp %PY% assets\ikonka_yasash.py
 
 echo [3/4] .exe fayl yig'ilmoqda (bir necha daqiqa)...
 %PY% -m PyInstaller --noconfirm --clean --onefile --windowed ^
     --name KompyuterTozalagich ^
     --icon assets\ikonka.ico ^
+    --version-file installer\exe_malumoti.txt ^
     --add-data "assets\ikonka.ico;assets" ^
     --add-data "assets\ikonka.png;assets" ^
     --hidden-import psutil ^

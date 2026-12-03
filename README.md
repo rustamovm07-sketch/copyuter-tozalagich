@@ -15,27 +15,33 @@ tarix va sozlamalar umumiy.
 > Dastur hech narsani sizning tasdig'ingizsiz o'chirmaydi. O'chirilgan fayllar avval
 > **karantinga** olinadi va xohlagan paytda qayta tiklanishi mumkin.
 
-## ⬇️ Tayyor dastur (Windows .exe)
+## ⬇️ Yuklab olish va o'rnatish
 
-Python o'rnatish shart emas.
+Microsoft Store'dagi ilovalar kabi: avval o'rnatuvchi (setup) bilan o'rnatiladi, keyin kompyuterda
+haqiqiy dastur sifatida turadi. Python o'rnatish shart emas.
 
-### 👉 [**tayyor_dastur/KompyuterTozalagich_Setup_3.0.0.exe**](tayyor_dastur/KompyuterTozalagich_Setup_3.0.0.exe) — o'rnatuvchi (tavsiya etiladi)
+### 👉 [**KompyuterTozalagich_Setup_3.0.0.exe ni yuklab olish**](https://github.com/rustamovm07-sketch/copyuter-tozalagich/raw/main/tayyor_dastur/KompyuterTozalagich_Setup_3.0.0.exe)
 
-Oddiy dasturlar kabi o'rnatiladi: Ish stoli va Start menyusida o'z ikonkasi bilan yorliq paydo
-bo'ladi, **Windows bilan birga fonda ishga tushadi** (soat yonidagi ikonkada) va
-«Sozlamalar → Ilovalar» orqali o'chiriladi.
+| | |
+|---|---|
+| Versiya | 3.0.0 (C++ tezkor skaner ichida) |
+| Tizim | Windows 10 / 11 (64-bit) |
+| Hajmi | 20.7 MB |
+| SHA256 | `FACE0128997CB7340C216F2F132262CFE935B6D38F503D0829A83405FABAAFFF` |
 
-| Fayl | Hajmi | SHA256 |
-|---|---|---|
-| `KompyuterTozalagich_Setup_3.0.0.exe` — o'rnatuvchi | 20.7 MB | `18AF2B2F3BD54F464B3BB4D5485D99268CC616615EF7377D2D342122D84C22A9` |
-| [`KompyuterTozalagich.exe`](tayyor_dastur/KompyuterTozalagich.exe) — o'rnatishsiz (portativ) | 18.9 MB | `C719AD4A195341BFEA6E30B5D46157C057BA8CA973B97053A832F74298C28AF2` |
+**O'rnatish (3 qadam, administrator huquqi shart emas):**
+1. Yuklab olingan `KompyuterTozalagich_Setup_3.0.0.exe` ni ikki marta bosing.
+2. «Keyingi» → kerakli belgilarni qoldiring: **Ish stolida yorliq** va
+   **Windows bilan birga fonda ishga tushirish** (tavsiya etiladi) → «O'rnatish».
+3. «Tugatish» — dastur darhol ochiladi.
 
-Versiya 3.0.0 (C++ tezkor skaner ichida) · Windows 10 / 11 (64-bit)
-
-**O'rnatish:**
-1. `KompyuterTozalagich_Setup_3.0.0.exe` ni ishga tushiring.
-2. «Faqat men uchun» yoki «Barcha foydalanuvchilar uchun» ni tanlang, so'ng «Keyingi».
-3. **«Windows bilan birga fonda ishga tushirish»** belgisi qolsin (tavsiya etiladi) va «O'rnatish» ni bosing.
+**O'rnatilgandan keyin:**
+- **Start menyusi** va **Ish stolida** o'z ikonkasi bilan «Kompyuter Tozalagich» paydo bo'ladi
+  (Start yoki vazifalar paneliga qadab qo'yish mumkin).
+- Kompyuter yoqilganda dastur **o'zi fonda ishga tushadi** — soat yonidagi 🧹 ikonkada.
+- «Sozlamalar → Ilovalar → O'rnatilgan ilovalar» ro'yxatida ko'rinadi va u yerdan **o'chiriladi**.
+- Yangi versiyani o'rnatish uchun yangi setup'ni ishga tushirish kifoya — eski versiya ustidan yangilanadi.
+- Barcha foydalanuvchilar uchun (Program Files ga) o'rnatish: `KompyuterTozalagich_Setup_3.0.0.exe /ALLUSERS`.
 
 **Fonda ishlash:**
 - Oynani ✕ bilan yopsangiz, dastur yopilmaydi — soat yonidagi 🧹 ikonkada ishlashda davom etadi.
@@ -51,7 +57,7 @@ RAMni chuqur tozalash, Windows yangilanishlari keshi va tiklash nuqtasi uchun il
 > **Windows ogohlantirsa:** fayl raqamli imzoga ega bo'lmagani uchun Windows SmartScreen
 > «Windows kompyuteringizni himoya qildi» deb chiqarishi mumkin. **«Batafsil» → «Baribir ishga
 > tushirish»** ni bosing. Fayl haqiqiyligini tekshirish uchun PowerShell'da:
-> `Get-FileHash <fayl nomi>` — natija yuqoridagi SHA256 bilan bir xil bo'lishi kerak.
+> `Get-FileHash KompyuterTozalagich_Setup_3.0.0.exe` — natija yuqoridagi SHA256 bilan bir xil bo'lishi kerak.
 
 ---
 
@@ -166,7 +172,8 @@ python  windows_ilova.py --jim-tozalash   # oynasiz xavfsiz tozalash + bildirish
 4. [Inno Setup 6](https://jrsoftware.org/isinfo.php) bo'lsa (`winget install JRSoftware.InnoSetup`),
    `installer\setup.iss` dan `dist\KompyuterTozalagich_Setup_3.0.0.exe` o'rnatuvchisini yasaydi.
 
-Ikonka `assets\ikonka_yasash.py` bilan chiziladi. Tarqatish uchun tayyor fayllarni `tayyor_dastur\` ga ko'chiring.
+Ikonka va o'rnatuvchi rasmlari `assets\ikonka_yasash.py` bilan chiziladi. Tarqatish uchun
+`dist\KompyuterTozalagich_Setup_3.0.0.exe` ni `tayyor_dastur\` ga ko'chiring.
 
 ## ⌨️ Konsol versiyasi
 
@@ -215,11 +222,10 @@ Boshqa joy kerak bo'lsa, `KOMPYUTER_TOZALAGICH_PAPKA` muhit o'zgaruvchisini o'rn
 ```
 kompyuter_tozalagich/
 ├── tayyor_dastur/
-│   ├── KompyuterTozalagich_Setup_3.0.0.exe   # ⬇️ o'rnatuvchi
-│   └── KompyuterTozalagich.exe               # ⬇️ portativ versiya
+│   └── KompyuterTozalagich_Setup_3.0.0.exe   # ⬇️ o'rnatuvchi (setup)
 ├── windows_ilova.py        # 🪟 grafik Windows ilovasi (tkinter): 20 bo'lim, mavzular, fon rejimi (tray)
-├── assets/                 # ilova ikonkasi (ikonka.ico / .png) va uni chizuvchi skript
-├── installer/              # Inno Setup o'rnatuvchisi (setup.iss) va o'zbekcha tarjimasi (Uzbek.isl)
+├── assets/                 # ilova ikonkasi, o'rnatuvchi rasmlari va ularni chizuvchi skript
+├── installer/              # Inno Setup o'rnatuvchisi (setup.iss), o'zbekcha tarjima, .exe ma'lumotlari
 ├── main.py                 # ⌨️ konsol versiyasi
 ├── cpp/
 │   ├── tez.cpp             # ⚡ C++ ko'p oqimli skaner
@@ -259,7 +265,7 @@ Testlar vaqtinchalik papkada ishlaydi va sizning haqiqiy fayllaringiz yoki sozla
 ## 📝 O'zgarishlar
 
 **3.0.0**
-- 📦 **O'rnatuvchi (setup)**: Ish stoli va Start menyusi yorliqlari, o'chirish dasturi, Windows bilan birga ishga tushirish.
+- 📦 **O'rnatuvchi (setup)** — Microsoft Store ilovalari kabi: administrator huquqisiz o'rnatiladi, Start menyusi va Ish stoli yorliqlari, «Sozlamalar → Ilovalar» da nashriyotchi, versiya va ikonka bilan ko'rinadi, u yerdan o'chiriladi, Windows bilan birga fonda ishga tushadi. Dastur endi faqat setup orqali tarqatiladi.
 - 🧹 O'z **ikonkasi** (oyna, vazifalar paneli, yorliqlar va .exe).
 - 🔔 **Fon rejimi**: ✕ bosilganda soat yonidagi ikonkaga yashirinadi; ikonka menyusidan RAM tozalash va tezlashtirish; dastur faqat bitta nusxada ishlaydi.
 - 🛠 `exe_yasash.bat` tuzatildi — C++ DLL yig'ilgandan keyin .exe yaratilmay qolayotgan edi.
